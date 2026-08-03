@@ -3,27 +3,41 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
-    "aws-amplify": "^6.20.0",
+    "@expo-google-fonts/amiri": "^0.4.1",
+    "@expo-google-fonts/tajawal": "^0.4.1",
+    "@expo/metro-runtime": "~57.0.8",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "adhan": "^4.4.4",
     "expo": "~57.0.9",
+    "expo-device": "~57.0.1",
+    "expo-font": "~57.0.1",
+    "expo-haptics": "~57.0.1",
+    "expo-linear-gradient": "~57.0.1",
+    "expo-location": "~57.0.7",
+    "expo-notifications": "~57.0.8",
+    "expo-splash-screen": "~57.0.5",
     "expo-status-bar": "~57.0.1",
+    "expo-system-ui": "~57.0.2",
     "react": "19.2.3",
-    "react-native": "0.86.2"
+    "react-dom": "19.2.3",
+    "react-native": "0.86.2",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-web": "^0.21.2"
   },
   "devDependencies": {
-    "@aws-amplify/backend": "^1.24.0",
-    "@aws-amplify/backend-cli": "^1.9.0",
     "@types/react": "~19.2.2",
-    "aws-cdk-lib": "^2.244.0",
-    "constructs": "^10.8.0",
-    "esbuild": "^0.28.1",
-    "tsx": "^4.23.1",
     "typescript": "^5.9.3"
   },
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "verify:data": "node scripts/verify-data.js",
+    "build:quran": "node scripts/build-quran.js",
+    "build:adhkar": "node scripts/build-adhkar.js",
+    "build:duas": "node scripts/build-duas.js"
   },
   "private": true
 }

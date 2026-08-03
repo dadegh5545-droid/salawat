@@ -50,3 +50,6 @@ amplifyconfiguration*
 # stray folders created by accident
 /salawat/
 /y/
+
+# نسخ المصادر المؤقتة لسكربتات بناء البيانات
+scripts/.cache-*
