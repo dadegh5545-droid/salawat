@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -12,7 +12,9 @@ import * as Haptics from 'expo-haptics';
 
 import { useApp } from '../state/AppContext';
 import { radius, spacing } from '../theme';
-import { ayahMark, localizeDigits } from '../lib/datetime';
+import { bottomInset, centeredContent, useLayout } from '../lib/responsive';
+import { ayahMark, localizeDigits, normalizeDigits } from '../lib/datetime';
+import { bookmarkKey, hasBookmark, toggleBookmark } from '../lib/settings';
 import {
   getQuran,
   searchQuran,
@@ -21,10 +23,16 @@ import {
   type Surah,
 } from '../lib/content';
 import { AppText, rtlRow } from '../components/AppText';
+import { Icon } from '../components/Icon';
+
+/** حدود تكبير خط المصحف بالنقاط، فوق الحجم الأساسي ٢٥ */
+const MIN_SCALE = -6;
+const MAX_SCALE = 14;
 
 export function QuranScreen() {
   const { settings, updateSettings } = useApp();
   const [open, setOpen] = useState<{ surah: Surah; scrollTo?: number } | null>(null);
+  const [view, setView] = useState<'index' | 'bookmarks'>('index');
 
   if (open) {
     return (
@@ -36,11 +44,22 @@ export function QuranScreen() {
     );
   }
 
+  if (view === 'bookmarks') {
+    return (
+      <BookmarksView
+        onOpen={(surah, verse) => setOpen({ surah, scrollTo: verse })}
+        onBack={() => setView('index')}
+      />
+    );
+  }
+
   return (
     <SurahIndex
       lastRead={settings.lastRead}
+      bookmarkCount={settings.bookmarks.length}
       onOpen={(surah, verse) => setOpen({ surah, scrollTo: verse })}
       onClearLastRead={() => updateSettings({ lastRead: null })}
+      onShowBookmarks={() => setView('bookmarks')}
     />
   );
 }
@@ -49,13 +68,22 @@ export function QuranScreen() {
 
 interface SurahIndexProps {
   lastRead: { surah: number; verse: number } | null;
+  bookmarkCount: number;
   onOpen: (surah: Surah, verse?: number) => void;
   onClearLastRead: () => void;
+  onShowBookmarks: () => void;
 }
 
-function SurahIndex({ lastRead, onOpen, onClearLastRead }: SurahIndexProps) {
+function SurahIndex({
+  lastRead,
+  bookmarkCount,
+  onOpen,
+  onClearLastRead,
+  onShowBookmarks,
+}: SurahIndexProps) {
   const { theme, settings } = useApp();
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
   const [query, setQuery] = useState('');
 
   const { surahs } = getQuran();
@@ -71,36 +99,83 @@ function SurahIndex({ lastRead, onOpen, onClearLastRead }: SurahIndexProps) {
   const filteredSurahs = useMemo(() => {
     const q = query.trim();
     if (!q) return surahs;
+
+    // البحث بالرقم: من كتب «١٨» أو «18» يريد سورة الكهف
+    const asNumber = Number(normalizeDigits(q));
+    if (Number.isInteger(asNumber) && asNumber >= 1 && asNumber <= 114) {
+      const byNumber = surahs.filter((s) => s.number === asNumber);
+      if (byNumber.length) return byNumber;
+    }
+
     return surahs.filter(
       (s) => s.name.includes(q) || s.latin.toLowerCase().includes(q.toLowerCase()),
     );
   }, [query, surahs]);
 
   const resumeSurah = lastRead ? surahs.find((s) => s.number === lastRead.surah) : undefined;
+  const listPadding = bottomInset(layout, insets.bottom);
 
   return (
     <View style={styles.flex}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.lg }]}>
-        <AppText variant="title" color={theme.text}>
-          المصحف
-        </AppText>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="ابحث عن سورة أو آية…"
-          placeholderTextColor={theme.textFaint}
+        <View style={[styles.headerRow, { flexDirection: rtlRow }]}>
+          <AppText variant="title" color={theme.text} accessibilityRole="header">
+            المصحف
+          </AppText>
+
+          {bookmarkCount > 0 ? (
+            <Pressable
+              onPress={onShowBookmarks}
+              accessibilityRole="button"
+              accessibilityLabel={`العلامات المرجعية، ${bookmarkCount}`}
+              style={({ pressed }) => [
+                styles.bookmarksButton,
+                { flexDirection: rtlRow, borderColor: theme.border },
+                pressed && { backgroundColor: theme.accentSoft },
+              ]}
+            >
+              <Icon name="bookmark" size={17} color={theme.accent} />
+              <AppText variant="caption" color={theme.accent}>
+                {digits(bookmarkCount)}
+              </AppText>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View
           style={[
-            styles.search,
-            { backgroundColor: theme.surface, borderColor: theme.border, color: theme.text },
+            styles.searchField,
+            { flexDirection: rtlRow, backgroundColor: theme.surface, borderColor: theme.border },
           ]}
-        />
+        >
+          <Icon name="search" size={18} color={theme.textFaint} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="ابحث باسم السورة أو رقمها أو بنصّ آية…"
+            placeholderTextColor={theme.textFaint}
+            accessibilityLabel="البحث في المصحف"
+            accessibilityHint="اكتب اسم سورة أو رقمها أو جزءاً من آية"
+            style={[styles.search, { color: theme.text }]}
+          />
+          {query ? (
+            <Pressable
+              onPress={() => setQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="مسح البحث"
+              hitSlop={10}
+            >
+              <Icon name="close" size={17} color={theme.textFaint} />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       {results && results.length > 0 ? (
         <FlatList
           data={results}
           keyExtractor={(r) => `${r.surah.number}:${r.verse}`}
-          contentContainerStyle={[styles.list, { paddingBottom: spacing.xxl * 4 }]}
+          contentContainerStyle={[styles.list, { paddingBottom: listPadding }]}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
             <AppText variant="caption" color={theme.textMuted} style={styles.resultCount}>
@@ -135,7 +210,7 @@ function SurahIndex({ lastRead, onOpen, onClearLastRead }: SurahIndexProps) {
         <FlatList
           data={filteredSurahs}
           keyExtractor={(s) => String(s.number)}
-          contentContainerStyle={[styles.list, { paddingBottom: spacing.xxl * 4 }]}
+          contentContainerStyle={[styles.list, { paddingBottom: listPadding }]}
           keyboardShouldPersistTaps="handled"
           initialNumToRender={14}
           ListHeaderComponent={
@@ -206,6 +281,9 @@ interface Verse {
   text: string;
 }
 
+/** ثابت خارج المكوّن — FlatList يرفض تغيّره بين الرندرات */
+const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 60 };
+
 function SurahReader({ surah, scrollTo, onClose }: SurahReaderProps) {
   const { theme, settings, updateSettings } = useApp();
   const insets = useSafeAreaInsets();
@@ -225,14 +303,15 @@ function SurahReader({ surah, scrollTo, onClose }: SurahReaderProps) {
     onClose();
   };
 
-  // FlatList لا يقبل تغيّر هذين بين الرندرات، فنثبّتهما في ref
-  const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 60 }).current;
-  const onViewableItemsChanged = useRef(
+  // FlatList لا يقبل تغيّر المُعالِج بين الرندرات — useCallback بلا تبعيات
+  // يعطي مرجعاً ثابتاً، والـ ref المُشار إليه ثابت أصلاً
+  const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken<Verse>[] }) => {
       const first = viewableItems[0]?.item;
       if (first) visibleVerse.current = first.number;
     },
-  ).current;
+    [],
+  );
 
   const verses = useMemo(() => surahVerses(surah), [surah]);
   const { basmala } = getQuran();
@@ -242,11 +321,21 @@ function SurahReader({ surah, scrollTo, onClose }: SurahReaderProps) {
   const lineHeight = fontSize * 2.3;
 
   const changeScale = (delta: number) => {
-    const next = Math.max(-6, Math.min(14, settings.quranFontScale + delta));
+    const next = Math.max(MIN_SCALE, Math.min(MAX_SCALE, settings.quranFontScale + delta));
     if (next === settings.quranFontScale) return;
     void Haptics.selectionAsync();
     updateSettings({ quranFontScale: next });
   };
+
+  const toggleVerseBookmark = useCallback(
+    (verse: number) => {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      updateSettings({
+        bookmarks: toggleBookmark(settings.bookmarks, surah.number, verse, Date.now()),
+      });
+    },
+    [settings.bookmarks, surah.number, updateSettings],
+  );
 
   return (
     <View style={styles.flex}>
@@ -262,16 +351,18 @@ function SurahReader({ surah, scrollTo, onClose }: SurahReaderProps) {
       >
         <Pressable
           onPress={saveAndClose}
-          hitSlop={12}
-          style={({ pressed }) => (pressed ? styles.pressed : null)}
+          accessibilityRole="button"
+          accessibilityLabel="رجوع إلى فهرس السور"
+          style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
         >
-          <AppText variant="subtitle" color={theme.accent}>
-            ‹ رجوع
+          <Icon name="chevronStart" size={20} color={theme.accent} />
+          <AppText variant="label" color={theme.accent}>
+            رجوع
           </AppText>
         </Pressable>
 
         <View style={styles.readerTitle}>
-          <AppText variant="subtitle" color={theme.text} style={styles.center}>
+          <AppText variant="subtitle" color={theme.text} style={styles.center} accessibilityRole="header">
             {surah.name}
           </AppText>
           <AppText variant="caption" color={theme.textMuted} style={styles.center}>
@@ -280,15 +371,35 @@ function SurahReader({ surah, scrollTo, onClose }: SurahReaderProps) {
         </View>
 
         <View style={[styles.zoom, { flexDirection: rtlRow }]}>
-          <Pressable onPress={() => changeScale(-2)} hitSlop={8}>
-            <AppText variant="subtitle" color={theme.textMuted}>
-              ﹣
-            </AppText>
+          <Pressable
+            onPress={() => changeScale(-2)}
+            disabled={settings.quranFontScale <= MIN_SCALE}
+            accessibilityRole="button"
+            accessibilityLabel="تصغير خط المصحف"
+            accessibilityState={{ disabled: settings.quranFontScale <= MIN_SCALE }}
+            style={({ pressed }) => [
+              styles.zoomButton,
+              { borderColor: theme.border },
+              settings.quranFontScale <= MIN_SCALE && styles.disabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Icon name="minus" size={17} color={theme.textMuted} />
           </Pressable>
-          <Pressable onPress={() => changeScale(2)} hitSlop={8}>
-            <AppText variant="subtitle" color={theme.textMuted}>
-              ﹢
-            </AppText>
+          <Pressable
+            onPress={() => changeScale(2)}
+            disabled={settings.quranFontScale >= MAX_SCALE}
+            accessibilityRole="button"
+            accessibilityLabel="تكبير خط المصحف"
+            accessibilityState={{ disabled: settings.quranFontScale >= MAX_SCALE }}
+            style={({ pressed }) => [
+              styles.zoomButton,
+              { borderColor: theme.border },
+              settings.quranFontScale >= MAX_SCALE && styles.disabled,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Icon name="plus" size={17} color={theme.textMuted} />
           </Pressable>
         </View>
       </View>
@@ -307,7 +418,7 @@ function SurahReader({ surah, scrollTo, onClose }: SurahReaderProps) {
           listRef.current?.scrollToIndex({ index: scrollTo - 1, animated: false });
         }}
         onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={viewabilityConfig}
+        viewabilityConfig={VIEWABILITY_CONFIG}
         ListHeaderComponent={
           showsBasmala(surah.number) ? (
             <AppText
@@ -319,17 +430,180 @@ function SurahReader({ surah, scrollTo, onClose }: SurahReaderProps) {
             </AppText>
           ) : null
         }
-        renderItem={({ item }) => (
-          <View style={styles.verse}>
-            <AppText variant="quran" color={theme.text} style={{ fontSize, lineHeight }}>
-              {item.text}{' '}
-              <AppText variant="quran" color={theme.accent} style={{ fontSize, lineHeight }}>
-                {ayahMark(item.number)}
+        renderItem={({ item }) => {
+          const marked = hasBookmark(settings.bookmarks, surah.number, item.number);
+
+          return (
+            <View
+              style={[
+                styles.verse,
+                marked && { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+              ]}
+            >
+              <AppText variant="quran" color={theme.text} style={{ fontSize, lineHeight }}>
+                {item.text}{' '}
+                <AppText variant="quran" color={theme.accent} style={{ fontSize, lineHeight }}>
+                  {ayahMark(item.number)}
+                </AppText>
               </AppText>
-            </AppText>
-          </View>
-        )}
+
+              <Pressable
+                onPress={() => toggleVerseBookmark(item.number)}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  marked
+                    ? `إزالة العلامة عن الآية ${item.number}`
+                    : `وضع علامة على الآية ${item.number}`
+                }
+                accessibilityState={{ selected: marked }}
+                style={({ pressed }) => [styles.verseAction, pressed && styles.pressed]}
+              >
+                <Icon
+                  name={marked ? 'bookmarkFilled' : 'bookmark'}
+                  size={17}
+                  color={marked ? theme.accent : theme.textFaint}
+                />
+              </Pressable>
+            </View>
+          );
+        }}
       />
+    </View>
+  );
+}
+
+// ────────────────────────────────────────────── العلامات المرجعية
+
+interface BookmarksViewProps {
+  onOpen: (surah: Surah, verse: number) => void;
+  onBack: () => void;
+}
+
+function BookmarksView({ onOpen, onBack }: BookmarksViewProps) {
+  const { theme, settings, updateSettings } = useApp();
+  const insets = useSafeAreaInsets();
+  const layout = useLayout();
+
+  const { surahs } = getQuran();
+  const digits = (v: number | string) => localizeDigits(String(v), settings.useArabicNumerals);
+
+  /** نصّ كل آية مُعلَّمة يُقرأ من المصحف وقت العرض، فلا نخزّن نسخة منه */
+  const items = useMemo(
+    () =>
+      settings.bookmarks
+        .map((bookmark) => {
+          const surah = surahs.find((s) => s.number === bookmark.surah);
+          if (!surah) return null;
+
+          const verses = surahVerses(surah);
+          const verse = verses.find((v) => v.number === bookmark.verse);
+          if (!verse) return null;
+
+          return { bookmark, surah, text: verse.text };
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null),
+    [settings.bookmarks, surahs],
+  );
+
+  const remove = useCallback(
+    (surah: number, verse: number) => {
+      void Haptics.selectionAsync();
+      updateSettings({
+        bookmarks: toggleBookmark(settings.bookmarks, surah, verse, Date.now()),
+      });
+    },
+    [settings.bookmarks, updateSettings],
+  );
+
+  return (
+    <View style={styles.flex}>
+      <View
+        style={[
+          styles.readerHeader,
+          { paddingTop: insets.top + spacing.md, flexDirection: rtlRow, borderBottomColor: theme.border },
+        ]}
+      >
+        <Pressable
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel="رجوع إلى فهرس السور"
+          style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+        >
+          <Icon name="chevronStart" size={20} color={theme.accent} />
+          <AppText variant="label" color={theme.accent}>
+            رجوع
+          </AppText>
+        </Pressable>
+
+        <View style={styles.readerTitle}>
+          <AppText variant="subtitle" color={theme.text} style={styles.center} accessibilityRole="header">
+            العلامات المرجعية
+          </AppText>
+        </View>
+
+        {/* موازِن يبقي العنوان في الوسط */}
+        <View style={styles.headerSpacer} />
+      </View>
+
+      {items.length === 0 ? (
+        <View style={styles.empty}>
+          <Icon name="bookmark" size={30} color={theme.textFaint} />
+          <AppText variant="body" color={theme.textMuted} style={styles.center}>
+            لا توجد علامات بعد.
+          </AppText>
+          <AppText variant="caption" color={theme.textFaint} style={styles.center}>
+            اضغط أيقونة العلامة بجوار أي آية أثناء القراءة لحفظها هنا.
+          </AppText>
+        </View>
+      ) : (
+        <FlatList
+          data={items}
+          keyExtractor={(item) => bookmarkKey(item.bookmark.surah, item.bookmark.verse)}
+          contentContainerStyle={[
+            styles.list,
+            { paddingBottom: bottomInset(layout, insets.bottom) },
+          ]}
+          renderItem={({ item }) => (
+            <View
+              style={[
+                styles.bookmarkCard,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
+              <Pressable
+                onPress={() => onOpen(item.surah, item.bookmark.verse)}
+                accessibilityRole="button"
+                accessibilityLabel={`فتح ${item.surah.name} عند الآية ${item.bookmark.verse}`}
+                style={({ pressed }) => (pressed ? styles.pressed : null)}
+              >
+                <View style={[styles.bookmarkHead, { flexDirection: rtlRow }]}>
+                  <AppText variant="caption" color={theme.accent}>
+                    {item.surah.name} · الآية {digits(item.bookmark.verse)}
+                  </AppText>
+
+                  <Pressable
+                    onPress={() => remove(item.bookmark.surah, item.bookmark.verse)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`إزالة علامة ${item.surah.name} الآية ${item.bookmark.verse}`}
+                    hitSlop={10}
+                  >
+                    <Icon name="close" size={17} color={theme.textFaint} />
+                  </Pressable>
+                </View>
+
+                <AppText
+                  variant="dhikr"
+                  color={theme.text}
+                  numberOfLines={3}
+                  style={styles.resultText}
+                >
+                  {item.text}
+                </AppText>
+              </Pressable>
+            </View>
+          )}
+        />
+      )}
     </View>
   );
 }
@@ -342,17 +616,74 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
   },
-  search: {
-    marginTop: spacing.md,
+  headerRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  headerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: spacing.xs,
+  },
+  headerSpacer: {
+    width: 76,
+  },
+  bookmarksButton: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md,
+  },
+  searchField: {
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.md,
+    minHeight: 48,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  zoomButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabled: {
+    opacity: 0.35,
+  },
+  verseAction: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.xs,
+    padding: spacing.sm,
+  },
+  bookmarkCard: {
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: spacing.sm,
+  },
+  bookmarkHead: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  search: {
+    flex: 1,
     fontSize: 15,
     textAlign: 'right',
     writingDirection: 'rtl',
+    paddingVertical: 0,
   },
   list: {
+    ...centeredContent,
     paddingHorizontal: spacing.lg,
   },
   row: {
@@ -395,6 +726,7 @@ const styles = StyleSheet.create({
   empty: {
     padding: spacing.xxl,
     alignItems: 'center',
+    gap: spacing.sm,
   },
   pressed: {
     opacity: 0.6,
@@ -417,6 +749,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   reader: {
+    ...centeredContent,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
   },
@@ -426,5 +759,10 @@ const styles = StyleSheet.create({
   },
   verse: {
     marginBottom: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent',
   },
 });

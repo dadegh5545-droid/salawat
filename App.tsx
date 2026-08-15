@@ -13,6 +13,7 @@ import {
 import { Amiri_400Regular, Amiri_700Bold } from '@expo-google-fonts/amiri';
 
 import { AppProvider, useApp } from './src/state/AppContext';
+import { SIDEBAR_WIDTH, useLayout } from './src/lib/responsive';
 import { TabBar, type TabKey } from './src/components/TabBar';
 import { TimesScreen } from './src/screens/TimesScreen';
 import { QuranScreen } from './src/screens/QuranScreen';
@@ -46,6 +47,7 @@ export default function App() {
 
 function Shell() {
   const { theme, ready } = useApp();
+  const { sidebar } = useLayout();
   const [tab, setTab] = useState<TabKey>('times');
 
   const onLayout = useCallback(() => {
@@ -65,7 +67,8 @@ function Shell() {
 
       {ready ? (
         <>
-          <View style={styles.screen}>
+          {/* الشريط الجانبي يشغل حيّزه الخاص فتُزاح الشاشة عنه */}
+          <View style={[styles.screen, sidebar && { paddingStart: SIDEBAR_WIDTH }]}>
             {tab === 'times' ? (
               <TimesScreen />
             ) : tab === 'quran' ? (

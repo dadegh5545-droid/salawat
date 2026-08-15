@@ -22,10 +22,17 @@
     "react-dom": "19.2.3",
     "react-native": "0.86.2",
     "react-native-safe-area-context": "~5.7.0",
+    "react-native-svg": "15.15.4",
     "react-native-web": "^0.21.2"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.0.1",
+    "@types/jest": "^30.0.0",
     "@types/react": "~19.2.2",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "^57.0.1",
+    "jest": "^29.7.0",
+    "jest-expo": "^57.0.4",
     "typescript": "^5.9.3"
   },
   "scripts": {
@@ -33,11 +40,28 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "test": "jest",
+    "lint": "eslint .",
+    "build": "expo export --platform web && node scripts/post-build.mjs",
     "typecheck": "tsc --noEmit",
     "verify:data": "node scripts/verify-data.js",
-    "build:quran": "node scripts/build-quran.js",
+    "build:quran": "node scripts/build-quran.mjs",
     "build:adhkar": "node scripts/build-adhkar.js",
     "build:duas": "node scripts/build-duas.js"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "setupFilesAfterEnv": [
+      "<rootDir>/jest.setup.js"
+    ],
+    "transformIgnorePatterns": [
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg))"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/dist/",
+      "/android/"
+    ]
   },
   "private": true
 }

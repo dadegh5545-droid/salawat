@@ -4,10 +4,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 
 import { useApp } from '../state/AppContext';
+import { bottomInset, centeredContent, useLayout } from '../lib/responsive';
 import { radius, spacing } from '../theme';
 import { localizeDigits } from '../lib/datetime';
 import { getAdhkar, type DhikrCategory, type DhikrChapter } from '../lib/content';
 import { AppText, rtlRow } from '../components/AppText';
+import { Icon } from '../components/Icon';
 import { TasbihScreen } from './TasbihScreen';
 
 export function AdhkarScreen() {
@@ -39,6 +41,7 @@ function CategoryList({
 }) {
   const { theme, settings } = useApp();
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
   const { categories, source } = getAdhkar();
 
   const digits = (v: number | string) => localizeDigits(String(v), settings.useArabicNumerals);
@@ -52,16 +55,25 @@ function CategoryList({
     <ScrollView
       contentContainerStyle={[
         styles.content,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: spacing.xxl * 4 },
+        { paddingTop: insets.top + spacing.lg, paddingBottom: bottomInset(layout, insets.bottom) },
       ]}
       showsVerticalScrollIndicator={false}
     >
-      <AppText variant="title" color={theme.text} style={styles.pageTitle}>
+      <AppText
+        variant="title"
+        color={theme.text}
+        style={styles.pageTitle}
+        accessibilityRole="header"
+      >
         الأذكار
       </AppText>
 
       <Pressable
         onPress={onOpenTasbih}
+        accessibilityRole="button"
+        accessibilityLabel={
+          todayCount > 0 ? `المسبحة، سبّحت اليوم ${todayCount} مرة` : 'المسبحة'
+        }
         style={({ pressed }) => [
           styles.card,
           styles.tasbihCard,
@@ -88,6 +100,8 @@ function CategoryList({
           <Pressable
             key={cat.key}
             onPress={() => onOpen(cat)}
+            accessibilityRole="button"
+            accessibilityLabel={`${cat.name}، ${cat.chapters.length} باباً، ${total} ذكراً`}
             style={({ pressed }) => [
               styles.card,
               { backgroundColor: theme.surface, borderColor: theme.border, flexDirection: rtlRow },
@@ -130,6 +144,7 @@ function ChapterList({
 }) {
   const { theme, settings } = useApp();
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
   const digits = (v: number | string) => localizeDigits(String(v), settings.useArabicNumerals);
 
   return (
@@ -139,10 +154,12 @@ function ChapterList({
       <FlatList
         data={category.chapters}
         keyExtractor={(c) => String(c.id)}
-        contentContainerStyle={[styles.content, { paddingBottom: spacing.xxl * 4 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomInset(layout, insets.bottom) }]}
         renderItem={({ item }) => (
           <Pressable
             onPress={() => onOpen(item)}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.title}، ${item.entries.length} ذكراً`}
             style={({ pressed }) => [
               styles.card,
               { backgroundColor: theme.surface, borderColor: theme.border, flexDirection: rtlRow },
@@ -172,6 +189,7 @@ function ChapterList({
 function DhikrList({ chapter, onClose }: { chapter: DhikrChapter; onClose: () => void }) {
   const { theme, settings } = useApp();
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
 
   // العدّاد يبدأ من عدد التكرار المطلوب وينقص بكل ضغطة
   const [remaining, setRemaining] = useState<Record<number, number>>(() =>
@@ -225,7 +243,7 @@ function DhikrList({ chapter, onClose }: { chapter: DhikrChapter; onClose: () =>
       <FlatList
         data={chapter.entries}
         keyExtractor={(e) => String(e.id)}
-        contentContainerStyle={[styles.content, { paddingBottom: spacing.xxl * 4 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomInset(layout, insets.bottom) }]}
         renderItem={({ item }) => {
           const left = remaining[item.id] ?? item.repeat;
           const complete = left === 0;
@@ -233,6 +251,13 @@ function DhikrList({ chapter, onClose }: { chapter: DhikrChapter; onClose: () =>
           return (
             <Pressable
               onPress={() => tap(item.id)}
+              accessibilityRole="button"
+              accessibilityLabel={
+                complete
+                  ? 'ذكر مكتمل، اضغط لإعادة العدّ'
+                  : `اضغط بعد قراءة الذكر، بقي ${left} من ${item.repeat}`
+              }
+              accessibilityState={{ checked: complete }}
               style={({ pressed }) => [
                 styles.dhikrCard,
                 {
@@ -264,9 +289,13 @@ function DhikrList({ chapter, onClose }: { chapter: DhikrChapter; onClose: () =>
                     },
                   ]}
                 >
-                  <AppText variant="label" color={complete ? theme.onAccent : theme.accent}>
-                    {complete ? '✓' : digits(left)}
-                  </AppText>
+                  {complete ? (
+                    <Icon name="check" size={16} color={theme.onAccent} />
+                  ) : (
+                    <AppText variant="label" color={theme.accent}>
+                      {digits(left)}
+                    </AppText>
+                  )}
                 </View>
               </View>
             </Pressable>
@@ -299,18 +328,35 @@ function Header({
         { paddingTop: insetTop + spacing.md, flexDirection: rtlRow, borderBottomColor: theme.border },
       ]}
     >
-      <Pressable onPress={onClose} hitSlop={12} style={({ pressed }) => (pressed ? styles.pressed : null)}>
-        <AppText variant="subtitle" color={theme.accent}>
-          ‹ رجوع
+      <Pressable
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="رجوع"
+        style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+      >
+        <Icon name="chevronStart" size={20} color={theme.accent} />
+        <AppText variant="label" color={theme.accent}>
+          رجوع
         </AppText>
       </Pressable>
 
-      <AppText variant="subtitle" color={theme.text} numberOfLines={1} style={styles.headerTitle}>
+      <AppText
+        variant="subtitle"
+        color={theme.text}
+        numberOfLines={1}
+        style={styles.headerTitle}
+        accessibilityRole="header"
+      >
         {title}
       </AppText>
 
       {action ? (
-        <Pressable onPress={action.onPress} hitSlop={12} style={({ pressed }) => (pressed ? styles.pressed : null)}>
+        <Pressable
+          onPress={action.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={action.label}
+          style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+        >
           <AppText variant="caption" color={theme.textMuted}>
             {action.label}
           </AppText>
@@ -327,6 +373,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    ...centeredContent,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
   },
@@ -362,6 +409,13 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: spacing.md,
+  },
+  headerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: spacing.xs,
   },
   headerTitle: {
     flex: 1,

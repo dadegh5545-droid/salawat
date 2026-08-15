@@ -3,8 +3,10 @@
  * فالمواقيت تُحسب رياضياً بعدها دون الحاجة لتشغيل الـ GPS في كل مرة.
  */
 
+import { Platform } from 'react-native';
 import * as Location from 'expo-location';
 
+import type { City } from './cities';
 import type { SavedLocation } from './settings';
 
 export type LocationError =
@@ -22,12 +24,32 @@ export interface LocationFailure {
   error: LocationError;
 }
 
-export const LOCATION_ERROR_MESSAGES: Record<LocationError, string> = {
-  'permission-denied':
-    'لم يُسمح بالوصول للموقع. يمكنك السماح به من إعدادات الجهاز، أو إدخال الإحداثيات يدوياً.',
-  unavailable: 'تعذّر تحديد الموقع. تأكّد من تفعيل خدمة الموقع في جهازك.',
-  timeout: 'استغرق تحديد الموقع وقتاً طويلاً. حاول مرة أخرى في مكان مكشوف.',
+/**
+ * رسائل الفشل — لكلٍّ صيغتان لأن مصدر الإذن يختلف:
+ * في المتصفّح يُمنح من شريط العنوان، وفي التطبيق من إعدادات النظام.
+ */
+const MESSAGES: Record<LocationError, { native: string; web: string }> = {
+  'permission-denied': {
+    native:
+      'لم يُسمح بالوصول إلى الموقع. يمكنك السماح به من إعدادات الجهاز، '
+      + 'أو اختيار مدينتك من القائمة.',
+    web:
+      'لم يسمح المتصفّح بالوصول إلى الموقع. يمكنك السماح به من أيقونة القفل '
+      + 'في شريط العنوان، أو اختيار مدينتك من القائمة.',
+  },
+  unavailable: {
+    native: 'تعذّر تحديد الموقع. تأكّد من تفعيل خدمة الموقع في جهازك، أو اختر مدينتك من القائمة.',
+    web: 'تعذّر على المتصفّح تحديد موقعك. اختر مدينتك من القائمة بدلاً من ذلك.',
+  },
+  timeout: {
+    native: 'استغرق تحديد الموقع وقتاً طويلاً. حاول مرّة أخرى في مكان مكشوف، أو اختر مدينتك.',
+    web: 'استغرق تحديد الموقع وقتاً طويلاً. اختر مدينتك من القائمة بدلاً من الانتظار.',
+  },
 };
+
+export function locationErrorMessage(error: LocationError): string {
+  return MESSAGES[error][Platform.OS === 'web' ? 'web' : 'native'];
+}
 
 /** يحاول قراءة اسم المدينة والدولة — فشله لا يمنع حساب المواقيت */
 async function resolvePlaceName(
@@ -101,6 +123,23 @@ export async function buildManualLocation(
     longitude,
     city: place.city,
     country: place.country,
+    updatedAt: Date.now(),
+    manual: true,
+  };
+}
+
+/**
+ * يبني موقعاً من مدينة مختارة من القائمة المدمجة.
+ *
+ * لا نستدعي reverse geocoding هنا: الاسم معروف مسبقاً وموثوق، والاستدعاء
+ * يحتاج شبكة وقد يعيد اسماً بلغة أخرى أو لا يعيد شيئاً على الويب.
+ */
+export function buildCityLocation(city: City): SavedLocation {
+  return {
+    latitude: city.latitude,
+    longitude: city.longitude,
+    city: city.name,
+    country: city.country,
     updatedAt: Date.now(),
     manual: true,
   };

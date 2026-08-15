@@ -139,6 +139,39 @@ export interface SavedLocation {
   manual: boolean;
 }
 
+/** علامة مرجعية على آية بعينها */
+export interface Bookmark {
+  surah: number;
+  verse: number;
+  /** وقت الإضافة بالمللي ثانية — للترتيب */
+  addedAt: number;
+}
+
+/** مفتاح فريد للعلامة، يُستعمل للمقارنة والحذف */
+export function bookmarkKey(surah: number, verse: number): string {
+  return `${surah}:${verse}`;
+}
+
+export function hasBookmark(bookmarks: Bookmark[], surah: number, verse: number): boolean {
+  return bookmarks.some((b) => b.surah === surah && b.verse === verse);
+}
+
+/**
+ * يضيف العلامة أو يزيلها إن كانت موجودة.
+ * الأحدث تتصدّر القائمة لأنها الأقرب إلى ما يقرأه المستخدم الآن.
+ */
+export function toggleBookmark(
+  bookmarks: Bookmark[],
+  surah: number,
+  verse: number,
+  now: number,
+): Bookmark[] {
+  if (hasBookmark(bookmarks, surah, verse)) {
+    return bookmarks.filter((b) => !(b.surah === surah && b.verse === verse));
+  }
+  return [{ surah, verse, addedAt: now }, ...bookmarks];
+}
+
 export interface Settings {
   method: MethodKey;
   madhab: MadhabKey;
@@ -156,6 +189,8 @@ export interface Settings {
   location: SavedLocation | null;
   /** آخر موضع قراءة في المصحف، لاستئنافه عند العودة */
   lastRead: { surah: number; verse: number } | null;
+  /** آيات علّمها المستخدم للرجوع إليها، الأحدث أوّلاً */
+  bookmarks: Bookmark[];
   /** تكبير/تصغير النص القرآني بالنقاط */
   quranFontScale: number;
   /** تذكيرات الأوراد اليومية */
@@ -183,6 +218,7 @@ export const DEFAULT_SETTINGS: Settings = {
   themePreference: 'system',
   location: null,
   lastRead: null,
+  bookmarks: [],
   quranFontScale: 0,
   wird: DEFAULT_WIRD,
   tasbih: { date: '', count: 0, total: 0 },
@@ -203,6 +239,7 @@ function merge(stored: unknown): Settings {
     notifications: { ...DEFAULT_SETTINGS.notifications, ...(s.notifications ?? {}) },
     location: s.location ?? null,
     lastRead: s.lastRead ?? null,
+    bookmarks: Array.isArray(s.bookmarks) ? s.bookmarks : [],
     wird: {
       ...DEFAULT_WIRD,
       ...(s.wird ?? {}),

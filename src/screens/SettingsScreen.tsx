@@ -15,6 +15,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '../state/AppContext';
 import { radius, spacing } from '../theme';
+import { bottomInset, useLayout } from '../lib/responsive';
+import { describeAlertSupport } from '../lib/capabilities';
 import {
   MADHAB_META,
   METHOD_META,
@@ -30,8 +32,17 @@ import { describeLocation, isValidCoordinate } from '../lib/location';
 import { formatTime, localizeDigits } from '../lib/datetime';
 import { sendTestNotification } from '../lib/notifications';
 import { AppText, rtlRow } from '../components/AppText';
-import { Card } from '../components/Card';
-import { Button, OptionPicker, Segmented, SettingRow, Stepper, Toggle } from '../components/Controls';
+import { CitySearch } from '../components/CitySearch';
+import { Icon } from '../components/Icon';
+import {
+  Button,
+  Collapsible,
+  OptionPicker,
+  Segmented,
+  SettingRow,
+  Stepper,
+  Toggle,
+} from '../components/Controls';
 
 export function SettingsScreen() {
   const {
@@ -43,13 +54,18 @@ export function SettingsScreen() {
     locationError,
     refreshLocation,
     setManualLocation,
+    setCityLocation,
     notificationPermission,
     askNotificationPermission,
     scheduleInfo,
+    capabilities,
   } = useApp();
 
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
   const [manualOpen, setManualOpen] = useState(false);
+
+  const support = describeAlertSupport(capabilities);
 
   const digits = (value: string | number) =>
     localizeDigits(String(value), settings.useArabicNumerals);
@@ -91,53 +107,131 @@ export function SettingsScreen() {
 
   const hasAdjustments = Object.values(settings.adjustments).some((v) => v !== 0);
 
+  /**
+   * مسح البيانات يمحو عمل المستخدم (علاماته وموضع قراءته)، فيُسأل أوّلاً.
+   * الموقع يُستثنى من المسح لأن حذفه يُرجع التطبيق إلى شاشة الترحيب بلا داعٍ.
+   */
+  const confirmReset = () => {
+    const wipe = () =>
+      updateSettings({
+        bookmarks: [],
+        lastRead: null,
+        adjustments: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+        hijriOffset: 0,
+        quranFontScale: 0,
+        tasbih: { date: '', count: 0, total: 0 },
+      });
+
+    if (Platform.OS === 'web') {
+      // Alert.alert على الويب لا يعرض أزراراً، فنستعمل تأكيد المتصفّح
+      if (typeof window !== 'undefined' && window.confirm('سيُحذف ما حفظته من علامات وموضع قراءة وتعديلات. هل تريد المتابعة؟')) {
+        wipe();
+      }
+      return;
+    }
+
+    Alert.alert(
+      'مسح البيانات المحفوظة',
+      'سيُحذف ما حفظته من علامات مرجعية وموضع قراءة وتعديلات المواقيت. موقعك يبقى كما هو.',
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        { text: 'مسح', style: 'destructive', onPress: wipe },
+      ],
+    );
+  };
+
   return (
     <>
       <ScrollView
         style={styles.flex}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + spacing.lg, paddingBottom: spacing.xxl * 3 },
+          {
+            paddingTop: insets.top + spacing.lg,
+            paddingBottom: bottomInset(layout, insets.bottom),
+          },
         ]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        <AppText variant="title" color={theme.text} style={styles.pageTitle}>
+        <View style={[styles.column, { maxWidth: layout.contentWidth }]}>
+        <AppText
+          variant="title"
+          color={theme.text}
+          style={styles.pageTitle}
+          accessibilityRole="header"
+        >
           الإعدادات
         </AppText>
 
         {/* ───────────────────────────────── الموقع */}
-        <Card title="الموقع">
-          <AppText variant="subtitle" color={theme.text}>
-            {location ? describeLocation(location, settings.useArabicNumerals) : 'غير محدّد'}
-          </AppText>
+        <Collapsible
+          title="الموقع"
+          hint={location ? describeLocation(location, settings.useArabicNumerals) : 'غير محدّد'}
+          defaultOpen
+        >
+          <View style={styles.groupPad}>
+            {location ? (
+              <View style={[styles.current, { borderColor: theme.border }]}>
+                <View style={[styles.currentHead, { flexDirection: rtlRow }]}>
+                  <Icon name="location" size={17} color={theme.accent} />
+                  <AppText variant="subtitle" color={theme.text}>
+                    {describeLocation(location, settings.useArabicNumerals)}
+                  </AppText>
+                </View>
+                <AppText variant="caption" color={theme.textFaint}>
+                  {digits(location.latitude.toFixed(4))}، {digits(location.longitude.toFixed(4))}
+                  {location.manual ? ' · اختيار يدوي' : ' · من تحديد الموقع'}
+                </AppText>
+              </View>
+            ) : null}
 
-          {location ? (
-            <AppText variant="caption" color={theme.textMuted}>
-              {digits(location.latitude.toFixed(4))}، {digits(location.longitude.toFixed(4))}
-              {location.manual ? ' · أُدخل يدوياً' : ' · من الـ GPS'}
-            </AppText>
-          ) : null}
+            {locationError ? (
+              <AppText variant="caption" color={theme.danger} style={styles.paragraph}>
+                {locationError}
+              </AppText>
+            ) : null}
 
-          {locationError ? (
-            <AppText variant="caption" color={theme.danger} style={styles.paragraph}>
-              {locationError}
-            </AppText>
-          ) : null}
-
-          <View style={[styles.buttonRow, { flexDirection: rtlRow }]}>
             {locationStatus === 'loading' ? (
-              <ActivityIndicator color={theme.accent} />
+              <ActivityIndicator color={theme.accent} style={styles.paragraph} />
             ) : (
-              <>
-                <Button label="تحديد تلقائي" onPress={() => void refreshLocation()} />
-                <Button label="إدخال يدوي" variant="ghost" onPress={() => setManualOpen(true)} />
-              </>
+              <Button
+                label="تحديد موقعي تلقائياً"
+                icon="location"
+                variant="ghost"
+                block
+                onPress={() => void refreshLocation()}
+              />
             )}
-          </View>
-        </Card>
 
-        {/* ───────────────────────────────── طريقة الحساب */}
-        <Card title="طريقة الحساب" padded={false}>
+            <AppText variant="label" color={theme.textMuted} style={styles.blockLabel}>
+              أو ابحث عن مدينتك
+            </AppText>
+            <CitySearch onSelect={setCityLocation} showSuggestions={false} />
+          </View>
+
+          {/* الإحداثيات الخام لمن يحتاجها فقط */}
+          <Collapsible title="إعدادات متقدّمة" hint="إدخال الإحداثيات يدوياً">
+            <View style={styles.groupPad}>
+              <AppText variant="caption" color={theme.textMuted}>
+                استخدم هذا إن لم تجد مدينتك في القائمة. تجد إحداثيات أي مكان بالبحث عنه في الخرائط.
+              </AppText>
+              <Button
+                label="إدخال إحداثيات"
+                variant="ghost"
+                block
+                onPress={() => setManualOpen(true)}
+              />
+            </View>
+          </Collapsible>
+        </Collapsible>
+
+        {/* ───────────────────────────────── حساب المواقيت */}
+        <Collapsible
+          title="حساب المواقيت"
+          hint={`${METHOD_META[settings.method].name} · ${MADHAB_META[settings.madhab].name}`}
+          defaultOpen
+        >
           <OptionPicker
             title="طريقة الحساب"
             value={settings.method}
@@ -167,70 +261,154 @@ export function SettingsScreen() {
               </SettingRow>
             )}
           </OptionPicker>
-        </Card>
 
-        {/* ───────────────────────────────── تعديل المواقيت */}
-        <Card title="تعديل المواقيت (بالدقائق)" padded={false}>
-          {PRAYER_KEYS.map((key, index) => (
-            <SettingRow
-              key={key}
-              label={PRAYER_META[key].name}
-              last={index === PRAYER_KEYS.length - 1 && !hasAdjustments}
-            >
-              <Stepper
-                value={settings.adjustments[key]}
-                min={-30}
-                max={30}
-                format={(v) => (v === 0 ? '—' : `${v > 0 ? '+' : '−'}${digits(Math.abs(v))}`)}
-                onChange={(minutes) => setAdjustment(key, minutes)}
-              />
-            </SettingRow>
-          ))}
+          <Collapsible
+            title="تعديل المواقيت"
+            hint={hasAdjustments ? 'فيه تعديلات مفعّلة' : 'بالدقائق، لمطابقة مسجدك'}
+          >
+            {PRAYER_KEYS.map((key, index) => (
+              <SettingRow
+                key={key}
+                label={PRAYER_META[key].name}
+                last={index === PRAYER_KEYS.length - 1 && !hasAdjustments}
+              >
+                <Stepper
+                  value={settings.adjustments[key]}
+                  min={-30}
+                  max={30}
+                  subject={`تعديل ${PRAYER_META[key].name}`}
+                  format={(v) => (v === 0 ? '—' : `${v > 0 ? '+' : '−'}${digits(Math.abs(v))}`)}
+                  onChange={(minutes) => setAdjustment(key, minutes)}
+                />
+              </SettingRow>
+            ))}
 
-          {hasAdjustments ? (
-            <View style={styles.inlineAction}>
-              <Button label="إلغاء كل التعديلات" variant="ghost" onPress={resetAdjustments} />
-            </View>
-          ) : null}
-        </Card>
+            {hasAdjustments ? (
+              <View style={styles.inlineAction}>
+                <Button label="إلغاء كل التعديلات" variant="ghost" onPress={resetAdjustments} />
+              </View>
+            ) : null}
+          </Collapsible>
+        </Collapsible>
 
         {/* ───────────────────────────────── الإشعارات */}
-        <Card title="الإشعارات" padded={false}>
-          {PRAYER_KEYS.map((key) => (
-            <SettingRow
-              key={key}
-              label={PRAYER_META[key].name}
-              hint={PRAYER_META[key].note}
-            >
-              <Toggle
-                value={settings.notifications[key]}
-                onChange={(on) => setNotification(key, on)}
+        <Collapsible title="الإشعارات" hint={support.title} defaultOpen>
+          {/* ما تدعمه المنصّة فعلاً، قبل أي مفتاح يوهم بغير ذلك */}
+          <View style={[styles.support, { borderBottomColor: theme.border }]}>
+            <View style={[styles.currentHead, { flexDirection: rtlRow }]}>
+              <Icon
+                name={capabilities.alerts === 'full' ? 'bell' : 'bellOff'}
+                size={18}
+                color={capabilities.alerts === 'full' ? theme.accent : theme.textMuted}
               />
-            </SettingRow>
-          ))}
+              <AppText
+                variant="label"
+                color={capabilities.alerts === 'full' ? theme.accent : theme.textMuted}
+              >
+                {support.title}
+              </AppText>
+            </View>
+            <AppText variant="caption" color={theme.textMuted} style={styles.supportBody}>
+              {support.body}
+            </AppText>
+          </View>
 
-          <SettingRow
-            label="تنبيه قبل الأذان"
-            hint={
-              settings.reminderMinutes === 0
-                ? 'معطّل'
-                : `يصلك تنبيه قبل الوقت بـ${digits(settings.reminderMinutes)} دقيقة`
-            }
-            last
-          >
-            <Stepper
-              value={settings.reminderMinutes}
-              min={0}
-              max={45}
-              step={5}
-              format={(v) => (v === 0 ? 'لا' : `${digits(v)} د`)}
-              onChange={(reminderMinutes) => updateSettings({ reminderMinutes })}
-            />
-          </SettingRow>
-        </Card>
+          {capabilities.alerts === 'full' ? (
+            <>
+              {PRAYER_KEYS.map((key) => (
+                <SettingRow key={key} label={PRAYER_META[key].name} hint={PRAYER_META[key].note}>
+                  <Toggle
+                    value={settings.notifications[key]}
+                    onChange={(on) => setNotification(key, on)}
+                  />
+                </SettingRow>
+              ))}
+
+              <SettingRow
+                label="تنبيه قبل الأذان"
+                hint={
+                  settings.reminderMinutes === 0
+                    ? 'معطّل'
+                    : `يصلك تنبيه قبل الوقت بـ${digits(settings.reminderMinutes)} دقيقة`
+                }
+              >
+                <Stepper
+                  value={settings.reminderMinutes}
+                  min={0}
+                  max={45}
+                  step={5}
+                  subject="التنبيه المسبق"
+                  format={(v) => (v === 0 ? 'لا' : `${digits(v)} د`)}
+                  onChange={(reminderMinutes) => updateSettings({ reminderMinutes })}
+                />
+              </SettingRow>
+
+              <Collapsible title="حالة الجدولة" hint="ما جُدول فعلاً على جهازك">
+                <View style={styles.groupPad}>
+                  <View style={[styles.statusRow, { flexDirection: rtlRow }]}>
+                    <AppText variant="body" color={theme.textMuted}>
+                      إذن الإشعارات
+                    </AppText>
+                    <AppText
+                      variant="label"
+                      color={notificationPermission === 'granted' ? theme.accent : theme.danger}
+                    >
+                      {notificationPermission === 'granted'
+                        ? 'مسموح'
+                        : notificationPermission === 'denied'
+                          ? 'مرفوض'
+                          : 'لم يُطلب'}
+                    </AppText>
+                  </View>
+
+                  <View style={[styles.statusRow, { flexDirection: rtlRow }]}>
+                    <AppText variant="body" color={theme.textMuted}>
+                      تنبيهات مجدولة
+                    </AppText>
+                    <AppText variant="label" color={theme.text}>
+                      {digits(scheduleInfo?.scheduled ?? 0)}
+                    </AppText>
+                  </View>
+
+                  {scheduleInfo?.coversUntil ? (
+                    <View style={[styles.statusRow, { flexDirection: rtlRow }]}>
+                      <AppText variant="body" color={theme.textMuted}>
+                        يغطّي حتى
+                      </AppText>
+                      <AppText variant="label" color={theme.text}>
+                        {formatTime(scheduleInfo.coversUntil, {
+                          use24h: settings.use24h,
+                          useArabicNumerals: settings.useArabicNumerals,
+                        })}{' '}
+                        · {digits(scheduleInfo.coversUntil.getDate())}/
+                        {digits(scheduleInfo.coversUntil.getMonth() + 1)}
+                      </AppText>
+                    </View>
+                  ) : null}
+
+                  <AppText variant="caption" color={theme.textFaint} style={styles.paragraph}>
+                    تُجدّد التنبيهات تلقائياً كلّما فتحت التطبيق، فافتحه مرّة كل أسبوع على الأقل.
+                    {scheduleInfo?.truncated
+                      ? ' بلغنا الحدّ الأقصى الذي يسمح به النظام، فأُبقيت التنبيهات الأقرب.'
+                      : ''}
+                  </AppText>
+
+                  <Button
+                    label={
+                      notificationPermission === 'granted' ? 'تجربة الإشعار' : 'السماح بالإشعارات'
+                    }
+                    variant="ghost"
+                    block
+                    onPress={() => void handleTestNotification()}
+                  />
+                </View>
+              </Collapsible>
+            </>
+          ) : null}
+        </Collapsible>
 
         {/* ───────────────────────────────── الأوراد اليومية */}
-        <Card title="الأوراد اليومية" padded={false}>
+        <Collapsible title="الأوراد اليومية" hint="تذكير بالأذكار والورد">
           {WIRD_IDS.map((id, index) => {
             const wird = settings.wird[id];
             const meta = WIRD_META[id];
@@ -303,69 +481,10 @@ export function SettingsScreen() {
               </React.Fragment>
             );
           })}
-        </Card>
-
-        {/* ───────────────────────────────── حالة الجدولة */}
-        <Card title="حالة التنبيهات">
-          <View style={[styles.statusRow, { flexDirection: rtlRow }]}>
-            <AppText variant="body" color={theme.textMuted}>
-              إذن الإشعارات
-            </AppText>
-            <AppText
-              variant="label"
-              color={notificationPermission === 'granted' ? theme.accent : theme.danger}
-            >
-              {notificationPermission === 'granted'
-                ? 'مسموح'
-                : notificationPermission === 'denied'
-                  ? 'مرفوض'
-                  : 'لم يُطلب'}
-            </AppText>
-          </View>
-
-          <View style={[styles.statusRow, { flexDirection: rtlRow }]}>
-            <AppText variant="body" color={theme.textMuted}>
-              تنبيهات مجدولة
-            </AppText>
-            <AppText variant="label" color={theme.text}>
-              {digits(scheduleInfo?.scheduled ?? 0)}
-            </AppText>
-          </View>
-
-          {scheduleInfo?.coversUntil ? (
-            <View style={[styles.statusRow, { flexDirection: rtlRow }]}>
-              <AppText variant="body" color={theme.textMuted}>
-                يغطّي حتى
-              </AppText>
-              <AppText variant="label" color={theme.text}>
-                {formatTime(scheduleInfo.coversUntil, {
-                  use24h: settings.use24h,
-                  useArabicNumerals: settings.useArabicNumerals,
-                })}{' '}
-                · {digits(scheduleInfo.coversUntil.getDate())}/
-                {digits(scheduleInfo.coversUntil.getMonth() + 1)}
-              </AppText>
-            </View>
-          ) : null}
-
-          <AppText variant="caption" color={theme.textFaint} style={styles.paragraph}>
-            تُجدّد التنبيهات تلقائياً كلّما فتحت التطبيق، فافتحه مرّة كل أسبوع على الأقل.
-            {scheduleInfo?.truncated
-              ? ' بلغنا الحدّ الأقصى الذي يسمح به النظام، فأُبقيت التنبيهات الأقرب.'
-              : ''}
-          </AppText>
-
-          <View style={styles.inlineAction}>
-            <Button
-              label={notificationPermission === 'granted' ? 'تجربة الإشعار' : 'السماح بالإشعارات'}
-              variant="ghost"
-              onPress={() => void handleTestNotification()}
-            />
-          </View>
-        </Card>
+        </Collapsible>
 
         {/* ───────────────────────────────── العرض */}
-        <Card title="العرض" padded={false}>
+        <Collapsible title="العرض" hint="المظهر والوقت والأرقام" defaultOpen>
           <SettingRow label="المظهر">
             <Segmented<ThemePreference>
               value={settings.themePreference}
@@ -382,31 +501,107 @@ export function SettingsScreen() {
             <Toggle value={settings.use24h} onChange={(use24h) => updateSettings({ use24h })} />
           </SettingRow>
 
-          <SettingRow label="الأرقام العربية" hint={settings.useArabicNumerals ? '١٢٣' : '123'}>
-            <Toggle
-              value={settings.useArabicNumerals}
-              onChange={(useArabicNumerals) => updateSettings({ useArabicNumerals })}
+          {/* الاسم وحده لا يوضّح الفرق، فنعرض شكل الرقمين جنباً إلى جنب */}
+          <SettingRow label="شكل الأرقام">
+            <Segmented<'arabic' | 'western'>
+              value={settings.useArabicNumerals ? 'arabic' : 'western'}
+              options={[
+                { value: 'arabic', label: 'عربية ١٢٣' },
+                { value: 'western', label: 'غربية 123' },
+              ]}
+              onChange={(v) => updateSettings({ useArabicNumerals: v === 'arabic' })}
             />
           </SettingRow>
 
-          <SettingRow
-            label="تعديل التاريخ الهجري"
-            hint="اضبطه إن اختلف يوم عن تقويم بلدك"
-            last
-          >
+          <SettingRow label="تعديل التاريخ الهجري" hint="اضبطه إن اختلف يوم عن تقويم بلدك" last>
             <Stepper
               value={settings.hijriOffset}
               min={-3}
               max={3}
+              subject="التاريخ الهجري"
               format={(v) => (v === 0 ? '—' : `${v > 0 ? '+' : '−'}${digits(Math.abs(v))}`)}
               onChange={(hijriOffset) => updateSettings({ hijriOffset })}
             />
           </SettingRow>
-        </Card>
+        </Collapsible>
+
+        {/* ───────────────────────────────── البيانات والخصوصية */}
+        <Collapsible title="البيانات والخصوصية" hint="ما يُحفظ وأين">
+          <View style={styles.groupPad}>
+            <AppText variant="body" color={theme.textMuted}>
+              كل ما تحفظه يبقى على جهازك: الموقع، والإعدادات، وموضع القراءة، والعلامات
+              المرجعية، وعدّاد المسبحة. لا حساب، ولا خادم، ولا إرسال لأي بيانات.
+            </AppText>
+
+            <View style={[styles.statusRow, { flexDirection: rtlRow }]}>
+              <AppText variant="body" color={theme.textMuted}>
+                علامات مرجعية محفوظة
+              </AppText>
+              <AppText variant="label" color={theme.text}>
+                {digits(settings.bookmarks.length)}
+              </AppText>
+            </View>
+
+            <View style={[styles.statusRow, { flexDirection: rtlRow }]}>
+              <AppText variant="body" color={theme.textMuted}>
+                موضع القراءة
+              </AppText>
+              <AppText variant="label" color={theme.text}>
+                {settings.lastRead ? 'محفوظ' : 'لا يوجد'}
+              </AppText>
+            </View>
+
+            <Button
+              label="مسح البيانات المحفوظة"
+              variant="ghost"
+              block
+              onPress={confirmReset}
+              accessibilityHint="يعيد كل الإعدادات إلى حالتها الأولى ويحذف العلامات وموضع القراءة"
+            />
+          </View>
+        </Collapsible>
+
+        {/* ───────────────────────────────── حول التطبيق */}
+        <Collapsible title="حول التطبيق" hint="صلاتي — النسخة ١٫٠">
+          <View style={styles.groupPad}>
+            <AppText variant="body" color={theme.textMuted}>
+              «صلاتي» يحسب مواقيت الصلاة على جهازك بمكتبة adhan، ويضمّ المصحف كاملاً
+              بالرسم العثماني، وأذكار حصن المسلم، وأدعية قرآنية.
+            </AppText>
+
+            <View style={[styles.statusRow, { flexDirection: rtlRow }]}>
+              <AppText variant="body" color={theme.textMuted}>
+                نصّ المصحف
+              </AppText>
+              <AppText variant="label" color={theme.text}>
+                تنزيل — الرسم العثماني
+              </AppText>
+            </View>
+
+            <View style={[styles.statusRow, { flexDirection: rtlRow }]}>
+              <AppText variant="body" color={theme.textMuted}>
+                الأذكار
+              </AppText>
+              <AppText variant="label" color={theme.text}>
+                حصن المسلم
+              </AppText>
+            </View>
+
+            <View style={[styles.statusRow, { flexDirection: rtlRow }]}>
+              <AppText variant="body" color={theme.textMuted}>
+                المواقيت
+              </AppText>
+              <AppText variant="label" color={theme.text}>
+                مكتبة adhan
+              </AppText>
+            </View>
+          </View>
+        </Collapsible>
 
         <AppText variant="caption" color={theme.textFaint} style={styles.footer}>
-          تُحسب المواقيت على جهازك بمكتبة adhan. لا يُرسل التطبيق أي بيانات إلى أي خادم.
+          تُحسب المواقيت على جهازك. لا يُرسل التطبيق أي بيانات إلى أي خادم.
         </AppText>
+      </View>
       </ScrollView>
 
       <ManualLocationModal
@@ -517,9 +712,39 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+  },
+  column: {
+    width: '100%',
+    gap: spacing.md,
   },
   pageTitle: {
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xs,
+  },
+  groupPad: {
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  current: {
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: spacing.xs,
+  },
+  currentHead: {
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  blockLabel: {
+    marginTop: spacing.xs,
+  },
+  support: {
+    padding: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: spacing.sm,
+  },
+  supportBody: {
+    lineHeight: 22,
   },
   paragraph: {
     marginTop: spacing.sm,

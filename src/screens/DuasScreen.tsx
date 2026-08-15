@@ -3,6 +3,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '../state/AppContext';
+import { bottomInset, centeredContent, useLayout } from '../lib/responsive';
 import { radius, spacing } from '../theme';
 import { ayahMark, localizeDigits } from '../lib/datetime';
 import { getDuas, versesInRange, type Dua } from '../lib/content';
@@ -15,6 +16,7 @@ import { AppText, rtlRow } from '../components/AppText';
 export function DuasScreen() {
   const { theme, settings } = useApp();
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const duas = getDuas();
@@ -33,7 +35,7 @@ export function DuasScreen() {
       keyExtractor={keyOf}
       contentContainerStyle={[
         styles.content,
-        { paddingTop: insets.top + spacing.lg, paddingBottom: spacing.xxl * 4 },
+        { paddingTop: insets.top + spacing.lg, paddingBottom: bottomInset(layout, insets.bottom) },
       ]}
       showsVerticalScrollIndicator={false}
       ListHeaderComponent={
@@ -93,6 +95,7 @@ export function DuasScreen() {
 
 const styles = StyleSheet.create({
   content: {
+    ...centeredContent,
     paddingHorizontal: spacing.lg,
   },
   intro: {

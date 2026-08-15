@@ -22,10 +22,12 @@ import {
   type Settings,
 } from '../lib/settings';
 import {
+  buildCityLocation,
   buildManualLocation,
   detectLocation,
-  LOCATION_ERROR_MESSAGES,
+  locationErrorMessage,
 } from '../lib/location';
+import type { City } from '../lib/cities';
 import {
   getPermissionState,
   requestPermission,
@@ -34,6 +36,7 @@ import {
   type PermissionState,
   type ScheduleOutcome,
 } from '../lib/notifications';
+import { getCapabilities, type Capabilities } from '../lib/capabilities';
 import { themes, type Theme } from '../theme';
 
 export type LocationStatus = 'idle' | 'loading' | 'error';
@@ -50,10 +53,14 @@ interface AppValue {
   locationError: string | null;
   refreshLocation: () => Promise<void>;
   setManualLocation: (latitude: number, longitude: number) => Promise<void>;
+  setCityLocation: (city: City) => void;
 
   notificationPermission: PermissionState;
   askNotificationPermission: () => Promise<void>;
   scheduleInfo: ScheduleOutcome | null;
+
+  /** ما تدعمه هذه المنصّة فعلاً من تنبيهات */
+  capabilities: Capabilities;
 }
 
 const AppContext = createContext<AppValue | null>(null);
@@ -100,7 +107,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     if (!result.ok) {
       setLocationStatus('error');
-      setLocationError(LOCATION_ERROR_MESSAGES[result.error]);
+      setLocationError(locationErrorMessage(result.error));
       return;
     }
 
@@ -121,6 +128,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setLocationStatus('idle');
     setSettings((current) => {
       const next = { ...current, location: manual };
+      void saveSettings(next);
+      return next;
+    });
+  }, []);
+
+  /** اختيار مدينة من القائمة — فوري بلا شبكة ولا إذن */
+  const setCityLocation = useCallback((city: City) => {
+    setLocationStatus('idle');
+    setLocationError(null);
+    setSettings((current) => {
+      const next = { ...current, location: buildCityLocation(city) };
       void saveSettings(next);
       return next;
     });
@@ -202,6 +220,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return themes[settings.themePreference];
   }, [settings.themePreference, systemScheme]);
 
+  // إمكانيات المنصّة ثابتة طوال الجلسة عدا حالة التثبيت، وهي تتغيّر
+  // بإعادة فتح التطبيق لا داخله — فالقراءة مرّة واحدة تكفي
+  const capabilities = useMemo(() => getCapabilities(), []);
+
   const value = useMemo<AppValue>(
     () => ({
       ready,
@@ -213,9 +235,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       locationError,
       refreshLocation: detectAndStore,
       setManualLocation,
+      setCityLocation,
       notificationPermission,
       askNotificationPermission,
       scheduleInfo,
+      capabilities,
     }),
     [
       ready,
@@ -227,9 +251,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       locationError,
       detectAndStore,
       setManualLocation,
+      setCityLocation,
       notificationPermission,
       askNotificationPermission,
       scheduleInfo,
+      capabilities,
     ],
   );
 

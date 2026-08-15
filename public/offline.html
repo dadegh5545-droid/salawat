@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>صلاتي — دون اتصال</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ground: #fafafb;
+        --text: #17181c;
+        --muted: #5c636d;
+        --border: rgba(11, 11, 13, 0.1);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ground: #0b0b0d;
+          --text: #f5f5f7;
+          --muted: #9ba1aa;
+          --border: rgba(255, 255, 255, 0.11);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--ground);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        line-height: 1.9;
+        text-align: center;
+      }
+      .box {
+        max-width: 26rem;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.6rem;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+      button {
+        margin-top: 8px;
+        align-self: center;
+        min-height: 44px;
+        padding: 0 24px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text);
+        font: inherit;
+        font-size: 0.95rem;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <h1>لا يوجد اتصال</h1>
+      <p>
+        تعذّر فتح «صلاتي» هذه المرّة. افتح التطبيق مرّة واحدة والاتصال متاح،
+        وبعدها يعمل دون إنترنت.
+      </p>
+      <button type="button" onclick="location.reload()">إعادة المحاولة</button>
+    </div>
+  </body>
+</html>

@@ -7,6 +7,10 @@ import * as Haptics from 'expo-haptics';
 import { useApp } from '../state/AppContext';
 import { radius, spacing } from '../theme';
 import { AppText, rtlRow } from './AppText';
+import { Icon, type IconName } from './Icon';
+
+/** أصغر هدف لمس مقبول — توصية إرشادات الوصول */
+export const TOUCH_TARGET = 44;
 
 // ────────────────────────────────────────────── صفّ إعداد
 
@@ -48,7 +52,12 @@ export function SettingRow({ label, hint, children, onPress, last }: SettingRowP
   if (!onPress) return body;
 
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => (pressed ? styles.pressed : null)}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={hint ? `${label} — ${hint}` : label}
+      style={({ pressed }) => (pressed ? styles.pressed : null)}
+    >
       {body}
     </Pressable>
   );
@@ -89,9 +98,19 @@ interface StepperProps {
   /** تنسيق القيمة للعرض (مثلاً «+٣ د») */
   format: (value: number) => string;
   onChange: (next: number) => void;
+  /** ما الذي يُعدَّل — يُقرأ في تسمية الأزرار لقارئ الشاشة */
+  subject?: string;
 }
 
-export function Stepper({ value, min, max, step = 1, format, onChange }: StepperProps) {
+export function Stepper({
+  value,
+  min,
+  max,
+  step = 1,
+  format,
+  onChange,
+  subject,
+}: StepperProps) {
   const { theme } = useApp();
 
   const apply = (delta: number) => {
@@ -101,37 +120,39 @@ export function Stepper({ value, min, max, step = 1, format, onChange }: Stepper
     onChange(next);
   };
 
-  const button = (label: string, delta: number, disabled: boolean) => (
-    <Pressable
-      onPress={() => apply(delta)}
-      disabled={disabled}
-      hitSlop={6}
-      accessibilityRole="button"
-      accessibilityLabel={delta > 0 ? 'زيادة' : 'إنقاص'}
-      style={({ pressed }) => [
-        styles.stepperButton,
-        {
-          borderColor: theme.border,
-          backgroundColor: pressed ? theme.accentSoft : 'transparent',
-          opacity: disabled ? 0.35 : 1,
-        },
-      ]}
-    >
-      <AppText variant="subtitle" color={theme.accent}>
-        {label}
-      </AppText>
-    </Pressable>
-  );
+  const button = (delta: number, disabled: boolean) => {
+    const action = delta > 0 ? 'زيادة' : 'إنقاص';
+
+    return (
+      <Pressable
+        onPress={() => apply(delta)}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={subject ? `${action} ${subject}` : action}
+        accessibilityState={{ disabled }}
+        style={({ pressed }) => [
+          styles.stepperButton,
+          {
+            borderColor: theme.border,
+            backgroundColor: pressed ? theme.accentSoft : 'transparent',
+            opacity: disabled ? 0.35 : 1,
+          },
+        ]}
+      >
+        <Icon name={delta > 0 ? 'plus' : 'minus'} size={17} color={theme.accent} />
+      </Pressable>
+    );
+  };
 
   return (
     <View style={[styles.stepper, { flexDirection: rtlRow }]}>
-      {button('−', -step, value <= min)}
+      {button(-step, value <= min)}
       <View style={styles.stepperValue}>
         <AppText variant="label" color={theme.text} style={styles.stepperText}>
           {format(value)}
         </AppText>
       </View>
-      {button('+', step, value >= max)}
+      {button(step, value >= max)}
     </View>
   );
 }
@@ -149,6 +170,7 @@ export function Segmented<T extends string>({ value, options, onChange }: Segmen
 
   return (
     <View
+      accessibilityRole="radiogroup"
       style={[
         styles.segmented,
         { flexDirection: rtlRow, backgroundColor: theme.border, borderColor: theme.border },
@@ -163,18 +185,85 @@ export function Segmented<T extends string>({ value, options, onChange }: Segmen
               void Haptics.selectionAsync();
               onChange(option.value);
             }}
+            accessibilityRole="radio"
+            accessibilityLabel={option.label}
+            accessibilityState={{ selected: active, checked: active }}
             style={[
               styles.segment,
               active && { backgroundColor: theme.surfaceStrong },
               active && theme.name === 'light' && styles.segmentActiveLight,
             ]}
           >
-            <AppText variant="caption" color={active ? theme.accent : theme.textMuted}>
+            <AppText
+              variant={active ? 'label' : 'caption'}
+              color={active ? theme.accent : theme.textMuted}
+            >
               {option.label}
             </AppText>
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+// ────────────────────────────────────────────── مجموعة قابلة للطي
+
+interface CollapsibleProps {
+  title: string;
+  hint?: string;
+  /** المجموعات الأساسية تُفتح ابتداءً، والمتقدّمة تبقى مطويّة */
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}
+
+export function Collapsible({ title, hint, defaultOpen = false, children }: CollapsibleProps) {
+  const { theme } = useApp();
+  const [open, setOpen] = useState(defaultOpen);
+
+  return (
+    <View
+      style={[
+        styles.group,
+        { backgroundColor: theme.surface, borderColor: theme.border },
+        theme.shadow,
+      ]}
+    >
+      <Pressable
+        onPress={() => {
+          void Haptics.selectionAsync();
+          setOpen((v) => !v);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityHint={open ? 'اضغط لطيّ المجموعة' : 'اضغط لفتح المجموعة'}
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [
+          styles.groupHead,
+          { flexDirection: rtlRow },
+          pressed && styles.pressed,
+        ]}
+      >
+        <View style={styles.rowText}>
+          <AppText variant="subtitle" color={theme.text}>
+            {title}
+          </AppText>
+          {hint ? (
+            <AppText variant="caption" color={theme.textMuted}>
+              {hint}
+            </AppText>
+          ) : null}
+        </View>
+
+        {/* السهم يدور مع الحالة، فالفتح مقروء بالشكل لا باللون */}
+        <View style={open ? styles.chevronOpen : undefined}>
+          <Icon name="chevronDown" size={20} color={theme.textMuted} />
+        </View>
+      </Pressable>
+
+      {open ? (
+        <View style={[styles.groupBody, { borderTopColor: theme.border }]}>{children}</View>
+      ) : null}
     </View>
   );
 }
@@ -237,6 +326,9 @@ export function OptionPicker<T extends string>({
                     onChange(option.value);
                     setVisible(false);
                   }}
+                  accessibilityRole="radio"
+                  accessibilityLabel={option.hint ? `${option.label} — ${option.hint}` : option.label}
+                  accessibilityState={{ selected: active, checked: active }}
                   style={({ pressed }) => [
                     styles.option,
                     { flexDirection: rtlRow, borderColor: theme.border },
@@ -255,11 +347,7 @@ export function OptionPicker<T extends string>({
                     ) : null}
                   </View>
 
-                  {active ? (
-                    <AppText variant="subtitle" color={theme.accent}>
-                      ✓
-                    </AppText>
-                  ) : null}
+                  {active ? <Icon name="check" size={19} color={theme.accent} /> : null}
                 </Pressable>
               );
             })}
@@ -277,9 +365,21 @@ interface ButtonProps {
   onPress: () => void;
   variant?: 'primary' | 'ghost';
   disabled?: boolean;
+  icon?: IconName;
+  /** يملأ عرض حاويته — للأزرار الرئيسية على الهاتف */
+  block?: boolean;
+  accessibilityHint?: string;
 }
 
-export function Button({ label, onPress, variant = 'primary', disabled }: ButtonProps) {
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  disabled,
+  icon,
+  block,
+  accessibilityHint,
+}: ButtonProps) {
   const { theme } = useApp();
   const primary = variant === 'primary';
 
@@ -291,8 +391,13 @@ export function Button({ label, onPress, variant = 'primary', disabled }: Button
       }}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         styles.button,
+        { flexDirection: rtlRow },
+        block && styles.buttonBlock,
         {
           backgroundColor: primary ? theme.accent : 'transparent',
           borderColor: primary ? theme.accent : theme.border,
@@ -300,6 +405,9 @@ export function Button({ label, onPress, variant = 'primary', disabled }: Button
         },
       ]}
     >
+      {icon ? (
+        <Icon name={icon} size={18} color={primary ? theme.onAccent : theme.text} />
+      ) : null}
       <AppText variant="label" color={primary ? theme.onAccent : theme.text}>
         {label}
       </AppText>
@@ -329,8 +437,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   stepperButton: {
-    width: 34,
-    height: 34,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
     borderRadius: radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
@@ -349,8 +457,10 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   segment: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
+    paddingHorizontal: spacing.lg,
+    minHeight: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: radius.sm - 2,
   },
   segmentActiveLight: {
@@ -411,10 +521,32 @@ const styles = StyleSheet.create({
   },
   button: {
     paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
+    minHeight: TOUCH_TARGET,
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  buttonBlock: {
+    alignSelf: 'stretch',
+  },
+  group: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  groupHead: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    minHeight: 58,
+    gap: spacing.md,
+  },
+  chevronOpen: {
+    transform: [{ rotate: '180deg' }],
+  },
+  groupBody: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
 });

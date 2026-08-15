@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "صلواتي",
+    "name": "صلاتي",
     "slug": "salawat",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -27,7 +27,17 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "صلاتي",
+      "shortName": "صلاتي",
+      "lang": "ar",
+      "dir": "rtl",
+      "display": "standalone",
+      "orientation": "portrait",
+      "themeColor": "#0B0B0D",
+      "backgroundColor": "#0B0B0D",
+      "startUrl": "/",
+      "description": "مواقيت الصلاة والمصحف والأذكار والأدعية — يعمل دون إنترنت"
     },
     "plugins": [
       [

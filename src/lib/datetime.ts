@@ -60,6 +60,17 @@ export function localizeDigits(input: string, useArabicNumerals: boolean): strin
 }
 
 /**
+ * يحوّل الأرقام العربية-الهندية إلى لاتينية.
+ * يلزم عند قراءة ما يكتبه المستخدم: من يبحث عن السورة ١٨ يقصد 18.
+ * يشمل الشكل الفارسي (۰۱۲…) لأن بعض لوحات المفاتيح تُخرجه.
+ */
+export function normalizeDigits(input: string): string {
+  return input
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
+/**
  * علامة نهاية الآية: ۝ متبوعاً برقمها.
  *
  * المحرف ۝ (U+06DD) يضمّ الأرقام التي تليه داخل الدائرة، لكنه لا يفعل ذلك

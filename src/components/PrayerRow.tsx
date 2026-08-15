@@ -7,6 +7,8 @@ import { radius, spacing } from '../theme';
 import { formatTimeParts } from '../lib/datetime';
 import type { PrayerEntry } from '../lib/prayer';
 import { AppText, rtlRow } from './AppText';
+import { Icon } from './Icon';
+import { TOUCH_TARGET } from './Controls';
 
 interface PrayerRowProps {
   entry: PrayerEntry;
@@ -15,6 +17,8 @@ interface PrayerRowProps {
   isNext: boolean;
   notificationOn: boolean;
   onToggleNotification: () => void;
+  /** المنصّة تجدول التنبيهات فعلاً — وإلّا أخفينا مفتاح الإشعار */
+  alertsSupported?: boolean;
 }
 
 export function PrayerRow({
@@ -23,6 +27,7 @@ export function PrayerRow({
   isNext,
   notificationOn,
   onToggleNotification,
+  alertsSupported = true,
 }: PrayerRowProps) {
   const { theme, settings } = useApp();
 
@@ -39,8 +44,18 @@ export function PrayerRow({
     onToggleNotification();
   };
 
+  /** حالة الصفّ منطوقة لقارئ الشاشة، فلا يعتمد على الإبراز البصري */
+  const state = isNext ? 'الصلاة القادمة' : isCurrent ? 'الوقت الحالي' : null;
+
   return (
     <View
+      // الصفّ كلّه وحدة واحدة عند قارئ الشاشة: الاسم والوقت والحالة معاً
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={
+        `${entry.name}، ${formatTimeParts(entry.time, { use24h: settings.use24h, useArabicNumerals: false }).time}`
+        + `${suffix ? ` ${suffix}` : ''}${state ? `، ${state}` : ''}`
+      }
       style={[
         styles.row,
         { flexDirection: rtlRow },
@@ -55,10 +70,15 @@ export function PrayerRow({
           ]}
         />
         <View>
-          <AppText variant="subtitle" color={nameColor}>
+          <AppText variant={isNext ? 'subtitle' : 'body'} color={nameColor}>
             {entry.name}
           </AppText>
-          {entry.note ? (
+          {/* الحالة مكتوبة لا ملوّنة فقط */}
+          {state ? (
+            <AppText variant="caption" color={theme.accent}>
+              {state}
+            </AppText>
+          ) : entry.note ? (
             <AppText variant="caption" color={theme.textFaint}>
               {entry.note}
             </AppText>
@@ -78,25 +98,28 @@ export function PrayerRow({
           ) : null}
         </View>
 
-        <Pressable
-          onPress={handleToggle}
-          hitSlop={10}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: notificationOn }}
-          accessibilityLabel={`إشعار ${entry.name}`}
-          style={({ pressed }) => [
-            styles.bell,
-            {
-              backgroundColor: notificationOn ? theme.accentSoft : 'transparent',
-              borderColor: notificationOn ? theme.accent : theme.border,
-              opacity: pressed ? 0.6 : 1,
-            },
-          ]}
-        >
-          <AppText variant="caption" color={notificationOn ? theme.accent : theme.textFaint}>
-            {notificationOn ? 'مُفعّل' : 'مُطفأ'}
-          </AppText>
-        </Pressable>
+        {alertsSupported ? (
+          <Pressable
+            onPress={handleToggle}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: notificationOn }}
+            accessibilityLabel={`إشعار ${entry.name}`}
+            style={({ pressed }) => [
+              styles.bell,
+              {
+                backgroundColor: notificationOn ? theme.accentSoft : 'transparent',
+                borderColor: notificationOn ? theme.accent : theme.border,
+                opacity: pressed ? 0.6 : 1,
+              },
+            ]}
+          >
+            <Icon
+              name={notificationOn ? 'bell' : 'bellOff'}
+              size={17}
+              color={notificationOn ? theme.accent : theme.textFaint}
+            />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -132,11 +155,11 @@ const styles = StyleSheet.create({
     marginHorizontal: 1,
   },
   bell: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 3,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
-    minWidth: 54,
     alignItems: 'center',
+    justifyContent: 'center',
   },
 });
