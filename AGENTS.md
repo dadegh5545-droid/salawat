@@ -90,6 +90,21 @@ npm run verify:data
   بكسل وجانبي فوقها.
 - **الوصول**: لكل عنصر تفاعلي `accessibilityRole` وتسمية عربية، وهدف لمس لا يقلّ
   عن `TOUCH_TARGET` (٤٤ بكسل). الحالة النشطة تُكتب ولا يُكتفى بلونها.
+
+### ما لا يترجمه react-native-web كما تتوقّع
+
+- `accessibilityRole="button"` **يصيّر `<button>` حقيقياً** — يصله Tab ويستجيب
+  لـEnter وSpace بلا عمل إضافي. أما `Pressable` بلا دور فيبقى `div` لا يصله Tab،
+  فلا تترك عنصراً قابلاً للنقر بلا دور.
+- `accessibilityRole="header"` **لا ينتج عنوانًا**، بل `div` بلا دور. استخدم
+  `heading={1..6}` من `AppText` — تمرّر `role="heading"` مع `aria-level` فيصيّر
+  `<h1>`…`<h6>` حقيقية.
+- `accessibilityState={{ selected }}` **لا يُشتقّ منه `aria-selected`**. مرّره
+  صراحةً كما في `TabBar`.
+- `Switch` يصيّر غلافاً `div[role=switch]` زخرفياً مع `<input>` حقيقي يحمل الاسم
+  ويستقبل التركيز. مرّر `label` إلى `Toggle` وإلّا نُطق «مفتاح» بلا معنى.
+- شريط الأقسام يتبع نمط tablist المعياري: التبويب النشط وحده بـ`tabIndex=0`
+  والأسهم تتنقّل بين البقيّة. `onKeyDown` خاصّ بالويب فيمرّ عبر `webKeyProps`.
 - بعد أي تعديل على `app.json` شغّل `npx expo prebuild --platform android`.
 
 ## صدق ما نَعِد به
