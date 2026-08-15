@@ -108,10 +108,43 @@
       // تسجيل عامل الخدمة: يخزّن الواجهة والبيانات للعمل دون إنترنت.
       // نؤجّله إلى ما بعد load حتى لا يزاحم إقلاع التطبيق.
       if ('serviceWorker' in navigator) {
+        // أوّل تولٍّ لا يستدعي إعادة تحميل: الصفحة محمَّلة أصلاً من الشبكة
+        // فهي أحدث ما هناك. أما تولٍّ لاحق فيعني نسخة جديدة حلّت محلّ التي
+        // تخدم هذه الصفحة — وحينها تبقى على حزمة قديمة حُذفت من المخزن.
+        // نتتبّع الحالة لا لحظة الإقلاع، وإلّا لم تُرقَّ صفحةٌ فُتحت أوّل مرّة
+        // ثم بقيت مفتوحة أياماً حتى صدرت نسخة جديدة.
+        var controlled = !!navigator.serviceWorker.controller;
+        var reloading = false;
+
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!controlled) {
+            controlled = true;
+            return;
+          }
+          if (reloading) return;
+          reloading = true;
+          window.location.reload();
+        });
+
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('/sw.js').catch(function () {
-            // فشل التسجيل لا يعطّل التطبيق — يبقى يعمل بلا تخزين محلي
-          });
+          navigator.serviceWorker
+            .register('/sw.js')
+            .then(function (registration) {
+              // المتصفّح لا يفحص sw.js إلّا مع طلب تصفّح، وتطبيق مثبّت قد
+              // يبقى مفتوحاً أياماً بلا طلب واحد. نفحص عند كل فتح وعند
+              // العودة إلى التبويب، وإلّا علق المستخدم على نسخة قديمة.
+              var update = function () {
+                registration.update().catch(function () {});
+              };
+
+              update();
+              document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible') update();
+              });
+            })
+            .catch(function () {
+              // فشل التسجيل لا يعطّل التطبيق — يبقى يعمل بلا تخزين محلي
+            });
         });
       }
     </script>

@@ -84,9 +84,12 @@ export function Toggle({
         void Haptics.selectionAsync();
         onChange(next);
       }}
+      // لا نمرّر accessibilityRole ولا accessibilityState هنا: Switch يستهلك
+      // accessibilityLabel ويضعه على <input> الحقيقي، ويسكب بقيّة الخصائص على
+      // الغلاف الزخرفي. تمريرهما كان ينتج div[role=switch] ثانياً بلا اسم
+      // يستقبل التركيز، فيقف عليه Tab وينطقه قارئ الشاشة «مفتاح» بلا معنى.
+      // الـ input يحمل role=switch وحالة checked من نفسه.
       accessibilityLabel={label}
-      accessibilityRole="switch"
-      accessibilityState={{ checked: value }}
       trackColor={{ false: theme.border, true: theme.accent }}
       thumbColor={theme.name === 'dark' ? '#F4F7FD' : '#FFFFFF'}
       ios_backgroundColor={theme.border}
@@ -312,7 +315,13 @@ export function OptionPicker<T extends string>({
         transparent
         onRequestClose={() => setVisible(false)}
       >
-        <Pressable style={styles.backdrop} onPress={() => setVisible(false)} />
+        {/* الخلفية تُغلق النافذة بالنقر — بلا دور تبقى div لا يصلها Tab */}
+        <Pressable
+          style={styles.backdrop}
+          onPress={() => setVisible(false)}
+          accessibilityRole="button"
+          accessibilityLabel={`إغلاق ${title}`}
+        />
 
         <View style={[styles.sheet, { backgroundColor: theme.sheet }]}>
           <View style={[styles.handle, { backgroundColor: theme.border }]} />

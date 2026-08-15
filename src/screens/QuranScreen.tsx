@@ -584,27 +584,33 @@ function BookmarksView({ onOpen, onBack }: BookmarksViewProps) {
                 { backgroundColor: theme.surface, borderColor: theme.border },
               ]}
             >
+              {/*
+               * زرّ الإزالة أخٌ لزرّ الفتح لا ابنٌ له: react-native-web يصيّر
+               * كليهما <button>، وزرٌّ داخل زرّ ترميز غير صالح يتخبّط فيه
+               * التنقّل بلوحة المفاتيح وقارئ الشاشة.
+               */}
+              <View style={[styles.bookmarkHead, { flexDirection: rtlRow }]}>
+                <AppText variant="caption" color={theme.accent}>
+                  {item.surah.name} · الآية {digits(item.bookmark.verse)}
+                </AppText>
+
+                <Pressable
+                  onPress={() => remove(item.bookmark.surah, item.bookmark.verse)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`إزالة علامة ${item.surah.name} الآية ${item.bookmark.verse}`}
+                  hitSlop={10}
+                  style={({ pressed }) => (pressed ? styles.pressed : null)}
+                >
+                  <Icon name="close" size={17} color={theme.textFaint} />
+                </Pressable>
+              </View>
+
               <Pressable
                 onPress={() => onOpen(item.surah, item.bookmark.verse)}
                 accessibilityRole="button"
                 accessibilityLabel={`فتح ${item.surah.name} عند الآية ${item.bookmark.verse}`}
                 style={({ pressed }) => (pressed ? styles.pressed : null)}
               >
-                <View style={[styles.bookmarkHead, { flexDirection: rtlRow }]}>
-                  <AppText variant="caption" color={theme.accent}>
-                    {item.surah.name} · الآية {digits(item.bookmark.verse)}
-                  </AppText>
-
-                  <Pressable
-                    onPress={() => remove(item.bookmark.surah, item.bookmark.verse)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`إزالة علامة ${item.surah.name} الآية ${item.bookmark.verse}`}
-                    hitSlop={10}
-                  >
-                    <Icon name="close" size={17} color={theme.textFaint} />
-                  </Pressable>
-                </View>
-
                 <AppText
                   variant="dhikr"
                   color={theme.text}
