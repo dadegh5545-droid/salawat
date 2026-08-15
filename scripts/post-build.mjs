@@ -43,7 +43,9 @@ try {
 const files = await listFiles(DIST);
 const buildId = crypto.createHash('sha1').update(files.join('\n')).digest('hex').slice(0, 12);
 
-if (!sw.includes('__BUILD_ID__') || !sw.includes('__PRECACHE_ASSETS__')) {
+const ASSETS_ANCHOR = 'const BUILD_ASSETS = [];';
+
+if (!sw.includes('__BUILD_ID__') || !sw.includes(ASSETS_ANCHOR)) {
   console.error('✗ مواضع الحقن ناقصة في sw.js.');
   process.exit(1);
 }
@@ -70,13 +72,17 @@ const assets = files
   })
   .map((f) => `/${f}`);
 
-await fs.writeFile(
-  swPath,
-  sw
-    .replace('__BUILD_ID__', buildId)
-    .replace('__PRECACHE_ASSETS__', JSON.stringify(assets, null, 2)),
-  'utf8',
-);
+const stamped = sw
+  .replace('__BUILD_ID__', buildId)
+  .replace(ASSETS_ANCHOR, `const BUILD_ASSETS = ${JSON.stringify(assets, null, 2)};`);
+
+// لا يبقى موضع حقن غير مستبدل ولا قائمة فارغة تمرّ بصمت
+if (stamped.includes('__BUILD_ID__') || stamped.includes(ASSETS_ANCHOR)) {
+  console.error('✗ فشل الحقن في sw.js.');
+  process.exit(1);
+}
+
+await fs.writeFile(swPath, stamped, 'utf8');
 
 // نتحقّق أن ما يحتاجه التطبيق للعمل دون إنترنت وصل فعلاً
 const required = ['index.html', 'manifest.webmanifest', 'offline.html', 'sw.js'];

@@ -6,8 +6,13 @@ frontend:
         - npm ci
     build:
       commands:
-        # تصدير نسخة الويب من تطبيق Expo — المخرج في dist/
-        - npx expo export --platform web
+        # الفحوص تسبق البناء: نشر نسخة لا تمرّ بها ليس نشراً بل مقامرة
+        - npm run typecheck
+        - npm run lint
+        - npm test
+        # `npm run build` لا `expo export` وحده: خطوة ما بعد البناء تحقن
+        # قائمة الأصول وبصمة النسخة في عامل الخدمة، وبدونها لا يُسجَّل أصلاً
+        - npm run build
   artifacts:
     baseDirectory: dist
     files:

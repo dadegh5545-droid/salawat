@@ -20,8 +20,15 @@ const CACHE = 'salati-__BUILD_ID__';
  * التخزين الكسول وحده لا يكفي: الحزمة تُطلب قبل أن يتولّى عامل الخدمة
  * في أوّل زيارة، فلا تمرّ عليه ولا تُخزَّن، ويفشل الإقلاع دون إنترنت.
  */
+/**
+ * السطر التالي يستبدله scripts/post-build.mjs بقائمة أصول البناء.
+ * تركه فارغاً يُبقي الملف صالحاً للتشغيل: يفقد التطبيق العمل دون
+ * إنترنت وحده، بدل أن يفشل تسجيل عامل الخدمة من أساسه.
+ */
+const BUILD_ASSETS = [];
+
 const PRECACHE = ['/', '/index.html', '/manifest.webmanifest', '/offline.html'].concat(
-  __PRECACHE_ASSETS__,
+  BUILD_ASSETS,
 );
 
 self.addEventListener('install', (event) => {
