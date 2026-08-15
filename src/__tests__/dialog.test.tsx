@@ -32,42 +32,54 @@ import {
   type TreeNode,
 } from './support/tree';
 
+/**
+ * مهلة صريحة: تصيير مكوّن حقيقي ثم فتح نافذة يتجاوز مهلة jest الافتراضية
+ * (٥ ثوانٍ) على خادم البناء وإن كفَته ثانيتان محلياً.
+ */
+const SLOW = 30000;
+
 describe('النافذة المنبثقة', () => {
-  it('حاويةٌ بدور dialog مسمّاة، وخلفيةٌ لها دور، ولا زرّ داخل زرّ', async () => {
-    const { toJSON, getByLabelText } = await render(
-      <OptionPicker
-        title="حساب المواقيت"
-        value="makkah"
-        options={[
-          { value: 'makkah', label: 'أم القرى', hint: 'المعتمدة في السعودية' },
-          { value: 'mwl', label: 'رابطة العالم الإسلامي' },
-        ]}
-        onChange={jest.fn()}
-      >
-        {(open) => <Button label="افتح" onPress={open} />}
-      </OptionPicker>,
-    );
+  it(
+    'حاويةٌ بدور dialog مسمّاة، وخلفيةٌ لها دور، ولا زرّ داخل زرّ',
+    async () => {
+      const { toJSON, getByLabelText } = await render(
+        <OptionPicker
+          title="حساب المواقيت"
+          value="makkah"
+          options={[
+            { value: 'makkah', label: 'أم القرى', hint: 'المعتمدة في السعودية' },
+            { value: 'mwl', label: 'رابطة العالم الإسلامي' },
+          ]}
+          onChange={jest.fn()}
+        >
+          {(open) => <Button label="افتح" onPress={open} />}
+        </OptionPicker>,
+      );
 
-    // Modal لا يصيّر محتواه وهو مغلق، فنفتحه أوّلاً
-    fireEvent.press(getByLabelText('افتح'));
-    await waitFor(() => expect(findRole(toJSON() as unknown as TreeNode, 'dialog')).toBeDefined());
+      // Modal لا يصيّر محتواه وهو مغلق، فنفتحه أوّلاً
+      fireEvent.press(getByLabelText('افتح'));
+      await waitFor(() =>
+        expect(findRole(toJSON() as unknown as TreeNode, 'dialog')).toBeDefined(),
+      );
 
-    const tree = toJSON() as unknown as TreeNode;
+      const tree = toJSON() as unknown as TreeNode;
 
-    // ── الحاوية نافذة حوار مسمّاة
-    const dialog = findRole(tree, 'dialog');
-    expect(dialog?.props?.['aria-label']).toBe('حساب المواقيت');
-    expect(dialog?.props?.['aria-modal']).toBe(true);
+      // ── الحاوية نافذة حوار مسمّاة
+      const dialog = findRole(tree, 'dialog');
+      expect(dialog?.props?.['aria-label']).toBe('حساب المواقيت');
+      expect(dialog?.props?.['aria-modal']).toBe(true);
 
-    // ── الخلفية تُغلق بالنقر، فلها دور واسم وإلّا لم يصلها Tab.
-    // نقرأها من الشجرة لا باستعلام الوصول: `aria-modal` يُخفي ما خارج
-    // النافذة عن قارئ الشاشة، وهو الصحيح، لكنّنا نتحقّق من البنية.
-    const backdrop = findLabel(tree, 'إغلاق حساب المواقيت');
-    expect(backdrop).toBeDefined();
-    expect(backdrop?.props?.accessibilityRole).toBe('button');
+      // ── الخلفية تُغلق بالنقر، فلها دور واسم وإلّا لم يصلها Tab.
+      // نقرأها من الشجرة لا باستعلام الوصول: `aria-modal` يُخفي ما خارج
+      // النافذة عن قارئ الشاشة، وهو الصحيح، لكنّنا نتحقّق من البنية.
+      const backdrop = findLabel(tree, 'إغلاق حساب المواقيت');
+      expect(backdrop).toBeDefined();
+      expect(backdrop?.props?.accessibilityRole).toBe('button');
 
-    // ── ولا انحدار في البنية داخل النافذة المفتوحة
-    expect(nestedInteractive(tree)).toEqual([]);
-    expect(unnamedInteractive(tree)).toEqual([]);
-  });
+      // ── ولا انحدار في البنية داخل النافذة المفتوحة
+      expect(nestedInteractive(tree)).toEqual([]);
+      expect(unnamedInteractive(tree)).toEqual([]);
+    },
+    SLOW,
+  );
 });

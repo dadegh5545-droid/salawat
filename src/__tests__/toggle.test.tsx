@@ -49,12 +49,17 @@ describe('مفتاح التشغيل', () => {
     expect(element.props.role).toBeUndefined();
   });
 
-  it('مفتاحٌ واحد في الشجرة لا اثنان', async () => {
-    const { root } = await render(
-      <Toggle label="نظام ٢٤ ساعة" value={false} onChange={jest.fn()} />,
-    );
+  it(
+    'مفتاحٌ واحد في الشجرة لا اثنان',
+    async () => {
+      const { root } = await render(
+        <Toggle label="نظام ٢٤ ساعة" value={false} onChange={jest.fn()} />,
+      );
 
-    if (!root) throw new Error('لم يُصيَّر المفتاح');
-    expect(countRole(root, 'switch')).toBe(1);
-  });
+      if (!root) throw new Error('لم يُصيَّر المفتاح');
+      expect(countRole(root, 'switch')).toBe(1);
+    },
+    // مهلة صريحة: التصيير الحقيقي يتجاوز مهلة jest الافتراضية على خادم البناء
+    30000,
+  );
 });

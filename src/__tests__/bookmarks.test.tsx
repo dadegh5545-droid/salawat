@@ -39,60 +39,67 @@ const METRICS = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
+/** مهلة صريحة: التصيير الحقيقي يتجاوز مهلة jest الافتراضية على خادم البناء */
+const SLOW = 30000;
+
 describe('بطاقة العلامة المرجعية', () => {
-  it('بطاقةٌ غير تفاعلية فيها زرّان أخوان، ولكلٍّ اسمه وفعله', async () => {
-    const opened: { surah: number; verse: number | undefined }[] = [];
+  it(
+    'بطاقةٌ غير تفاعلية فيها زرّان أخوان، ولكلٍّ اسمه وفعله',
+    async () => {
+      const opened: { surah: number; verse: number | undefined }[] = [];
 
-    const { getByLabelText, getByText, root } = await render(
-      <SafeAreaProvider initialMetrics={METRICS}>
-        <BookmarksView
-          onOpen={(surah, verse) => opened.push({ surah: surah.number, verse })}
-          onBack={jest.fn()}
-        />
-      </SafeAreaProvider>,
-    );
+      const { getByLabelText, getByText, root } = await render(
+        <SafeAreaProvider initialMetrics={METRICS}>
+          <BookmarksView
+            onOpen={(surah, verse) => opened.push({ surah: surah.number, verse })}
+            onBack={jest.fn()}
+          />
+        </SafeAreaProvider>,
+      );
 
-    if (!root) throw new Error('لم تُصيَّر الشاشة');
+      if (!root) throw new Error('لم تُصيَّر الشاشة');
 
-    // ── البنية
-    expect(nestedInteractive(root)).toEqual([]);
-    expect(unnamedInteractive(root)).toEqual([]);
+      // ── البنية
+      expect(nestedInteractive(root)).toEqual([]);
+      expect(unnamedInteractive(root)).toEqual([]);
 
-    // البطاقة حاوية article لا زرّ
-    const cards = allNodes(root).filter((node) => node.props?.role === 'article');
-    expect(cards).toHaveLength(2);
-    for (const card of cards) {
-      expect(card.props?.accessibilityRole).toBeUndefined();
-      expect(card.props?.onPress).toBeUndefined();
-    }
+      // البطاقة حاوية article لا زرّ
+      const cards = allNodes(root).filter((node) => node.props?.role === 'article');
+      expect(cards).toHaveLength(2);
+      for (const card of cards) {
+        expect(card.props?.accessibilityRole).toBeUndefined();
+        expect(card.props?.onPress).toBeUndefined();
+      }
 
-    // ── زرّ الفتح يضمّ اسم السورة ونصّ الآية معاً، فأيّهما نُقر فُتح الموضع
-    const open = getByLabelText('فتح الفاتحة عند الآية 1');
-    expect(open.props.accessibilityRole).toBe('button');
+      // ── زرّ الفتح يضمّ اسم السورة ونصّ الآية معاً، فأيّهما نُقر فُتح الموضع
+      const open = getByLabelText('فتح الفاتحة عند الآية 1');
+      expect(open.props.accessibilityRole).toBe('button');
 
-    const inOpen = allNodes(open);
-    const nameLine = getByText(/الفاتحة · الآية/);
-    const verseLine = getByText(/ٱلْحَمْدُ|بِسْمِ|رَبِّ/);
-    expect(inOpen).toContain(nameLine);
-    expect(inOpen).toContain(verseLine);
+      const inOpen = allNodes(open);
+      const nameLine = getByText(/الفاتحة · الآية/);
+      const verseLine = getByText(/ٱلْحَمْدُ|بِسْمِ|رَبِّ/);
+      expect(inOpen).toContain(nameLine);
+      expect(inOpen).toContain(verseLine);
 
-    // ── زرّ الإزالة أخٌ مستقلّ، لا ابنٌ لزرّ الفتح
-    const removeButton = getByLabelText('إزالة علامة الفاتحة الآية 1');
-    expect(removeButton.props.accessibilityRole).toBe('button');
-    expect(inOpen).not.toContain(removeButton);
+      // ── زرّ الإزالة أخٌ مستقلّ، لا ابنٌ لزرّ الفتح
+      const removeButton = getByLabelText('إزالة علامة الفاتحة الآية 1');
+      expect(removeButton.props.accessibilityRole).toBe('button');
+      expect(inOpen).not.toContain(removeButton);
 
-    // ── الأفعال منفصلة: الفتح يفتح فقط، والإزالة تحذف فقط
-    fireEvent.press(open);
-    expect(opened).toEqual([{ surah: 1, verse: 1 }]);
-    expect(mockUpdateSettings).not.toHaveBeenCalled();
+      // ── الأفعال منفصلة: الفتح يفتح فقط، والإزالة تحذف فقط
+      fireEvent.press(open);
+      expect(opened).toEqual([{ surah: 1, verse: 1 }]);
+      expect(mockUpdateSettings).not.toHaveBeenCalled();
 
-    fireEvent.press(removeButton);
-    expect(opened).toHaveLength(1); // لم يفتح شيئاً
-    expect(mockUpdateSettings).toHaveBeenCalledTimes(1);
+      fireEvent.press(removeButton);
+      expect(opened).toHaveLength(1); // لم يفتح شيئاً
+      expect(mockUpdateSettings).toHaveBeenCalledTimes(1);
 
-    // حُذفت الفاتحة وحدها وبقيت البقرة
-    const next = mockUpdateSettings.mock.calls[0][0].bookmarks;
-    expect(next).toHaveLength(1);
-    expect(next[0]).toMatchObject({ surah: 2, verse: 255 });
-  });
+      // حُذفت الفاتحة وحدها وبقيت البقرة
+      const next = mockUpdateSettings.mock.calls[0][0].bookmarks;
+      expect(next).toHaveLength(1);
+      expect(next[0]).toMatchObject({ surah: 2, verse: 255 });
+    },
+    SLOW,
+  );
 });
