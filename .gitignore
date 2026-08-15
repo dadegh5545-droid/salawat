@@ -31,7 +31,14 @@ yarn-error.*
 *.pem
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
+
+# بيانات اعتماد AWS إن وُجدت محلياً
+.aws/
+aws-exports.js
+*.credentials
 
 # typescript
 *.tsbuildinfo
