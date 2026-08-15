@@ -14,6 +14,8 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 App.tsx                    تحميل الخطوط + Provider + التنقّل
 public/                    قالب الويب — يُنسخ إلى dist كما هو
   index.html               lang=ar dir=rtl + وسوم PWA + تسجيل عامل الخدمة
+                           وترقيته: update() عند الفتح وعند العودة للتبويب،
+                           وإعادة تحميل واحدة عند controllerchange بعد الأوّل
   manifest.webmanifest     هوية التطبيق المثبّت
   sw.js                    عامل الخدمة — قائمة أصوله تُحقن وقت البناء
   offline.html             صفحة الانقطاع
@@ -101,8 +103,14 @@ npm run verify:data
   `<h1>`…`<h6>` حقيقية.
 - `accessibilityState={{ selected }}` **لا يُشتقّ منه `aria-selected`**. مرّره
   صراحةً كما في `TabBar`.
-- `Switch` يصيّر غلافاً `div[role=switch]` زخرفياً مع `<input>` حقيقي يحمل الاسم
-  ويستقبل التركيز. مرّر `label` إلى `Toggle` وإلّا نُطق «مفتاح» بلا معنى.
+- `Switch` **يستهلك `accessibilityLabel` وحده** ويضعه على `<input>` الحقيقي —
+  وهو يحمل `role=switch` وحالة `checked` من نفسه. أما بقيّة الخصائص فتُسكب على
+  الغلاف الزخرفي، فتمرير `accessibilityRole` أو `accessibilityState` يُنتج
+  `div[role=switch]` ثانياً يستقبل التركيز بلا اسم. مرّر `label` إلى `Toggle`
+  ولا تمرّر معه شيئاً آخر.
+- **زرٌّ داخل زرّ ترميز غير صالح**: عنصران بـ`accessibilityRole="button"`
+  أحدهما داخل الآخر يصيران `<button>` متداخلين يتخبّط فيهما التنقّل وقارئ
+  الشاشة. اجعلهما أخوين كما في بطاقة العلامة المرجعية.
 - شريط الأقسام يتبع نمط tablist المعياري: التبويب النشط وحده بـ`tabIndex=0`
   والأسهم تتنقّل بين البقيّة. `onKeyDown` خاصّ بالويب فيمرّ عبر `webKeyProps`.
 - بعد أي تعديل على `app.json` شغّل `npx expo prebuild --platform android`.
