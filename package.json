@@ -60,7 +60,8 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/dist/",
-      "/android/"
+      "/android/",
+      "/__tests__/support/"
     ]
   },
   "private": true

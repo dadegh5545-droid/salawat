@@ -323,7 +323,14 @@ export function OptionPicker<T extends string>({
           accessibilityLabel={`إغلاق ${title}`}
         />
 
-        <View style={[styles.sheet, { backgroundColor: theme.sheet }]}>
+        {/* الحاوية نافذة حوار مسمّاة: بدون الدور تُقرأ كصندوق بلا معنى
+            ولا يعرف قارئ الشاشة أن ما خلفها محجوب */}
+        <View
+          role="dialog"
+          aria-modal
+          aria-label={title}
+          style={[styles.sheet, { backgroundColor: theme.sheet }]}
+        >
           <View style={[styles.handle, { backgroundColor: theme.border }]} />
 
           <AppText variant="title" color={theme.text} style={styles.sheetTitle}>

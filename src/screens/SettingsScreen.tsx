@@ -667,7 +667,12 @@ function ManualLocationModal({ visible, onClose, onSubmit }: ManualLocationModal
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalWrapper}
       >
-        <View style={[styles.sheet, { backgroundColor: theme.sheet }]}>
+        <View
+          role="dialog"
+          aria-modal
+          aria-label="إدخال الموقع يدوياً"
+          style={[styles.sheet, { backgroundColor: theme.sheet }]}
+        >
           <View style={[styles.handle, { backgroundColor: theme.border }]} />
 
           <AppText variant="title" color={theme.text}>

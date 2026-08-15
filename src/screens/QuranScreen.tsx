@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -493,7 +493,10 @@ interface BookmarksViewProps {
   onBack: () => void;
 }
 
-function BookmarksView({ onOpen, onBack }: BookmarksViewProps) {
+/** وجهة التركيز بعد حذف آخر علامة في القائمة */
+const BACK_TARGET = 'back';
+
+export function BookmarksView({ onOpen, onBack }: BookmarksViewProps) {
   const { theme, settings, updateSettings } = useApp();
   const insets = useSafeAreaInsets();
   const layout = useLayout();
@@ -519,14 +522,49 @@ function BookmarksView({ onOpen, onBack }: BookmarksViewProps) {
     [settings.bookmarks, surahs],
   );
 
+  /**
+   * التركيز بعد الحذف.
+   *
+   * الزرّ المحذوف يختفي ومعه التركيز، فيسقط إلى أوّل الصفحة ويضيع مكان
+   * مستخدم لوحة المفاتيح. نحفظ وجهةً قبل الحذف وننقل التركيز إليها بعد
+   * إعادة الرسم: العلامة التالية، أو السابقة إن كانت الأخيرة، أو زرّ
+   * الرجوع إن فرغت القائمة.
+   */
+  const focusTarget = useRef<string | null>(null);
+  const openRefs = useRef(new Map<string, unknown>());
+  const backRef = useRef<unknown>(null);
+
+  useEffect(() => {
+    const target = focusTarget.current;
+    if (!target) return;
+    focusTarget.current = null;
+
+    const node = (target === BACK_TARGET ? backRef.current : openRefs.current.get(target)) as
+      | { focus?: () => void }
+      | null
+      | undefined;
+    node?.focus?.();
+  }, [items]);
+
   const remove = useCallback(
     (surah: number, verse: number) => {
+      const key = bookmarkKey(surah, verse);
+      const index = items.findIndex(
+        (item) => bookmarkKey(item.bookmark.surah, item.bookmark.verse) === key,
+      );
+      const next = items[index + 1] ?? items[index - 1];
+
+      focusTarget.current = next
+        ? bookmarkKey(next.bookmark.surah, next.bookmark.verse)
+        : BACK_TARGET;
+      openRefs.current.delete(key);
+
       void Haptics.selectionAsync();
       updateSettings({
         bookmarks: toggleBookmark(settings.bookmarks, surah, verse, Date.now()),
       });
     },
-    [settings.bookmarks, updateSettings],
+    [items, settings.bookmarks, updateSettings],
   );
 
   return (
@@ -538,6 +576,9 @@ function BookmarksView({ onOpen, onBack }: BookmarksViewProps) {
         ]}
       >
         <Pressable
+          ref={(node) => {
+            backRef.current = node;
+          }}
           onPress={onBack}
           accessibilityRole="button"
           accessibilityLabel="رجوع إلى فهرس السور"
@@ -578,48 +619,61 @@ function BookmarksView({ onOpen, onBack }: BookmarksViewProps) {
             { paddingBottom: bottomInset(layout, insets.bottom) },
           ]}
           renderItem={({ item }) => (
+            /*
+             * البطاقة حاوية لا زرّ: <article> بلا تفاعل، وداخلها زرّان
+             * أخوان. زرٌّ داخل زرّ ترميز غير صالح — react-native-web يصيّر
+             * كليهما <button> — يتخبّط فيه التنقّل بلوحة المفاتيح وقارئ
+             * الشاشة، ولا يعرف المستخدم أيّهما ضغط.
+             */
             <View
+              role="article"
               style={[
                 styles.bookmarkCard,
                 { backgroundColor: theme.surface, borderColor: theme.border },
               ]}
             >
-              {/*
-               * زرّ الإزالة أخٌ لزرّ الفتح لا ابنٌ له: react-native-web يصيّر
-               * كليهما <button>، وزرٌّ داخل زرّ ترميز غير صالح يتخبّط فيه
-               * التنقّل بلوحة المفاتيح وقارئ الشاشة.
-               */}
-              <View style={[styles.bookmarkHead, { flexDirection: rtlRow }]}>
-                <AppText variant="caption" color={theme.accent}>
-                  {item.surah.name} · الآية {digits(item.bookmark.verse)}
-                </AppText>
+              <View style={[styles.bookmarkRow, { flexDirection: rtlRow }]}>
+                {/* الزرّ الرئيسي: اسم السورة ونصّ الآية معاً يفتحان الموضع */}
+                <Pressable
+                  ref={(node) => {
+                    openRefs.current.set(
+                      bookmarkKey(item.bookmark.surah, item.bookmark.verse),
+                      node,
+                    );
+                  }}
+                  onPress={() => onOpen(item.surah, item.bookmark.verse)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`فتح ${item.surah.name} عند الآية ${item.bookmark.verse}`}
+                  style={({ pressed }) => [styles.bookmarkOpen, pressed && styles.pressed]}
+                >
+                  <AppText variant="caption" color={theme.accent}>
+                    {item.surah.name} · الآية {digits(item.bookmark.verse)}
+                  </AppText>
+                  <AppText
+                    variant="dhikr"
+                    color={theme.text}
+                    numberOfLines={3}
+                    style={styles.resultText}
+                  >
+                    {item.text}
+                  </AppText>
+                </Pressable>
 
                 <Pressable
-                  onPress={() => remove(item.bookmark.surah, item.bookmark.verse)}
+                  onPress={(event) => {
+                    // الزرّان أخوان فلا تصعد النقرة إلى زرّ الفتح أصلاً،
+                    // ونوقفها صراحةً لئلّا يفتح تغييرُ تخطيطٍ لاحقٍ ثغرةً
+                    event?.stopPropagation?.();
+                    remove(item.bookmark.surah, item.bookmark.verse);
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel={`إزالة علامة ${item.surah.name} الآية ${item.bookmark.verse}`}
                   hitSlop={10}
-                  style={({ pressed }) => (pressed ? styles.pressed : null)}
+                  style={({ pressed }) => [styles.bookmarkRemove, pressed && styles.pressed]}
                 >
                   <Icon name="close" size={17} color={theme.textFaint} />
                 </Pressable>
               </View>
-
-              <Pressable
-                onPress={() => onOpen(item.surah, item.bookmark.verse)}
-                accessibilityRole="button"
-                accessibilityLabel={`فتح ${item.surah.name} عند الآية ${item.bookmark.verse}`}
-                style={({ pressed }) => (pressed ? styles.pressed : null)}
-              >
-                <AppText
-                  variant="dhikr"
-                  color={theme.text}
-                  numberOfLines={3}
-                  style={styles.resultText}
-                >
-                  {item.text}
-                </AppText>
-              </Pressable>
             </View>
           )}
         />
@@ -690,10 +744,17 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     marginBottom: spacing.sm,
   },
-  bookmarkHead: {
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  bookmarkRow: {
+    // محاذاة علوية: أيقونة الإزالة تقابل سطر اسم السورة لا وسط البطاقة
+    alignItems: 'flex-start',
     gap: spacing.md,
+  },
+  bookmarkOpen: {
+    flex: 1,
+  },
+  bookmarkRemove: {
+    // نصف الفرق بين ارتفاع سطر الاسم (٢١) وحجم الأيقونة (١٧)
+    marginTop: 2,
   },
   search: {
     flex: 1,
