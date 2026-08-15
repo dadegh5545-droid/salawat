@@ -2,30 +2,61 @@
 
 Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before writing any code.
 
-# صلواتي — بنية المشروع
+# صلاتي — بنية المشروع
 
 تطبيق عربي (RTL): مواقيت الصلاة وتنبيهاتها، المصحف كاملاً، أذكار حصن المسلم،
 وأدعية قرآنية. **محلي بالكامل**: لا خادم، لا تسجيل دخول، لا اتصال بالشبكة وقت التشغيل.
 
+الاسم الرسمي **«صلاتي»** لا «صلواتي»، ويظهر في `app.json` و`public/index.html`
+و`manifest.webmanifest` والشريط الجانبي وشاشة الترحيب.
+
 ```
-App.tsx                    تحميل الخطوط + Provider + شريط التبويب
+App.tsx                    تحميل الخطوط + Provider + التنقّل
+public/                    قالب الويب — يُنسخ إلى dist كما هو
+  index.html               lang=ar dir=rtl + وسوم PWA + تسجيل عامل الخدمة
+  manifest.webmanifest     هوية التطبيق المثبّت
+  sw.js                    عامل الخدمة — قائمة أصوله تُحقن وقت البناء
+  offline.html             صفحة الانقطاع
+  icons/                   أيقونات PWA مولّدة — لا تُحرَّر يدوياً
 assets/data/               بيانات مولّدة ومحقّقة — لا تُحرَّر يدوياً
   quran.json               6236 آية بالرسم العثماني (1.3MB)
   adhkar.json              267 ذكراً في 132 باباً
   duas.json                51 دعاءً — مراجع آيات فقط، بلا نصّ
-scripts/                   بناء البيانات والتحقّق منها
+scripts/                   بناء البيانات والتحقّق منها + ما بعد البناء
 src/theme/index.ts         الألوان والمقاييس والخطوط — لا ألوان صريحة خارجه
 src/lib/
-  settings.ts              نموذج الإعدادات + التخزين
+  settings.ts              نموذج الإعدادات + التخزين + العلامات المرجعية
   prayer.ts                حساب المواقيت عبر adhan
-  location.ts              الموقع الجغرافي
+  location.ts              الموقع الجغرافي ورسائل فشله
+  cities.ts                75 مدينة مدمجة للبحث — بديل الإحداثيات اليدوية
+  capabilities.ts          ما تدعمه المنصّة فعلاً من تنبيهات
+  responsive.ts            حدود المقاسات وعرض العمود والمسافة السفلية
   notifications.ts         جدولة إشعارات الأذان
   datetime.ts              الوقت والتاريخ الهجري والأرقام العربية
   content.ts               الوصول إلى المصحف والأذكار والأدعية
 src/state/AppContext.tsx   الحالة المركزية
-src/components/            AppText, Card, Controls, NextPrayerCard, PrayerRow, TabBar
-src/screens/               Times, Quran, Adhkar, Duas, Settings
+src/components/            AppText, Card, Controls, Icon, CitySearch,
+                           NextPrayerCard, PrayerRow, TabBar
+src/screens/               Welcome, Times, Quran, Adhkar, Duas, Tasbih, Settings
+src/__tests__/             86 اختباراً — المواقيت والمدن والتخزين والتخطيط
 ```
+
+## الفحوص والنشر
+
+```
+npm test           jest — 86 اختباراً
+npm run lint       eslint
+npm run typecheck  tsc --noEmit
+npm run build      expo export + scripts/post-build.mjs
+npm run verify:data
+```
+
+`amplify.yml` يشغّل الأربعة الأولى قبل النشر. **لا تستبدل `npm run build`
+بـ `expo export` وحده**: خطوة ما بعد البناء تحقن بصمة النسخة وقائمة الأصول في
+عامل الخدمة، وبدونها يفشل تقييم السكربت في المتصفّح فلا يعمل التطبيق دون إنترنت.
+
+بعد تغيير `assets/icon.png` شغّل `node scripts/build-pwa-icons.mjs`؛ المخرجات
+تُحفظ في المستودع فلا يحتاج خادم البناء أدوات معالجة صور.
 
 ## قواعد النصوص الشرعية — الأهم
 
@@ -53,4 +84,17 @@ src/screens/               Times, Quran, Adhkar, Duas, Settings
 - **الإشعارات**: المواقيت تتغيّر يومياً فلا تصلح المؤقّتات المتكرّرة. نجدول `DATE`
   triggers لـ٧ أيام ونعيد البناء عند كل فتح. سقف iOS ٦٤ يحرسه `MAX_SCHEDULED`.
 - **المصحف** يُحمَّل كسولاً في `content.ts` (require داخل دالة) — لئلا يتأخّر الإقلاع.
+- **الأيقونات**: `components/Icon.tsx` لا إيموجي. مربّع ٢٤×٢٤ وسماكة ١٫٧ موحّدة.
+- **التجاوب**: `useLayout()` لا `useWindowDimensions` مباشرة، و`bottomInset()` لكل
+  شاشة قابلة للتمرير وإلّا غطّى شريط التنقّل آخر المحتوى. الشريط سفلي دون ١٠٢٤
+  بكسل وجانبي فوقها.
+- **الوصول**: لكل عنصر تفاعلي `accessibilityRole` وتسمية عربية، وهدف لمس لا يقلّ
+  عن `TOUCH_TARGET` (٤٤ بكسل). الحالة النشطة تُكتب ولا يُكتفى بلونها.
 - بعد أي تعديل على `app.json` شغّل `npx expo prebuild --platform android`.
+
+## صدق ما نَعِد به
+
+`lib/capabilities.ts` يكشف ما تدعمه المنصّة، والواجهة تعرضه كما هو. على الويب لا
+يصل تنبيه بعد إغلاق التبويب — فلا نجدول شيئاً ولا نعرض مفاتيح إشعارات توهم بذلك،
+ونقول للمستخدم صراحةً إن التنبيه لا يصل إلّا والتطبيق مفتوح. تنبيهٌ دائم في
+المتصفّح يحتاج Web Push وخادماً يرسله، وهو ما لا يملكه تطبيق محلي بالكامل.
