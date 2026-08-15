@@ -81,17 +81,27 @@ export function TasbihScreen({ onClose }: { onClose: () => void }) {
           { paddingTop: insets.top + spacing.md, flexDirection: rtlRow, borderBottomColor: theme.border },
         ]}
       >
-        <Pressable onPress={onClose} hitSlop={12} style={({ pressed }) => (pressed ? styles.pressed : null)}>
-          <AppText variant="subtitle" color={theme.accent}>
+        <Pressable
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="رجوع إلى الأذكار"
+          style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+        >
+          <AppText variant="label" color={theme.accent}>
             ‹ رجوع
           </AppText>
         </Pressable>
 
-        <AppText variant="subtitle" color={theme.text} style={styles.headerTitle}>
+        <AppText variant="subtitle" color={theme.text} style={styles.headerTitle} heading={1}>
           المسبحة
         </AppText>
 
-        <Pressable onPress={reset} hitSlop={12} style={({ pressed }) => (pressed ? styles.pressed : null)}>
+        <Pressable
+          onPress={reset}
+          accessibilityRole="button"
+          accessibilityLabel="تصفير العدّاد"
+          style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}
+        >
           <AppText variant="caption" color={theme.textMuted}>
             تصفير
           </AppText>
@@ -114,6 +124,9 @@ export function TasbihScreen({ onClose }: { onClose: () => void }) {
                   void Haptics.selectionAsync();
                   setSelected(index);
                 }}
+                accessibilityRole="radio"
+                accessibilityLabel={option.short}
+                accessibilityState={{ selected: active, checked: active }}
                 style={[
                   styles.chip,
                   {
@@ -122,7 +135,10 @@ export function TasbihScreen({ onClose }: { onClose: () => void }) {
                   },
                 ]}
               >
-                <AppText variant="caption" color={active ? theme.accent : theme.textMuted}>
+                <AppText
+                  variant={active ? 'label' : 'caption'}
+                  color={active ? theme.accent : theme.textMuted}
+                >
                   {option.short}
                 </AppText>
               </Pressable>
@@ -132,7 +148,13 @@ export function TasbihScreen({ onClose }: { onClose: () => void }) {
       </View>
 
       {/* ── منطقة العدّ: كامل المساحة قابلة للضغط */}
-      <Pressable onPress={bump} style={styles.counterArea}>
+      <Pressable
+        onPress={bump}
+        accessibilityRole="button"
+        accessibilityLabel={`${dhikr.short}، العدّ ${count % dhikr.target} من ${dhikr.target}`}
+        accessibilityHint="اضغط لزيادة العدّ"
+        style={styles.counterArea}
+      >
         <AppText
           variant="dhikr"
           color={theme.text}
@@ -227,6 +249,11 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: spacing.md,
+  },
+  headerButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
   },
   headerTitle: {
     flex: 1,

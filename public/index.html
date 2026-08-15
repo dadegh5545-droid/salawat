@@ -51,11 +51,31 @@
       }
 
       /* حالة تركيز ظاهرة للتنقّل بلوحة المفاتيح — الافتراضي يختفي في
-         react-native-web، وبدونه لا يعرف مستخدم Tab أين هو */
+         react-native-web، وبدونه لا يعرف مستخدم Tab أين هو.
+
+         حلقتان: داخلية بلون الأرضية وخارجية بلون التمييز، فتبقى الحلقة
+         مرئية على السطح الفاتح والداكن معاً مهما كان لون ما تحتها. */
       :focus-visible {
-        outline: 2px solid #7c8697;
+        outline: 2px solid #9aa4b2;
         outline-offset: 2px;
-        border-radius: 6px;
+        border-radius: 8px;
+        box-shadow: 0 0 0 4px rgba(154, 164, 178, 0.25);
+      }
+
+      /* الفأرة لا تحتاج الحلقة — :focus-visible وحده يحرسها، لكن بعض
+         المتصفّحات تُبقي outline بعد النقر على العناصر المخصّصة */
+      :focus:not(:focus-visible) {
+        outline: none;
+        box-shadow: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
       }
 
       /* شاشة ما قبل الإقلاع: تختفي فور رسم التطبيق */

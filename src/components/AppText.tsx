@@ -39,15 +39,34 @@ const variants: Record<TextVariant, TextStyle> = {
 interface AppTextProps extends TextProps {
   variant?: TextVariant;
   color?: string;
+  /**
+   * مستوى العنوان (١–٦).
+   *
+   * react-native-web يصيّر `<h1>`…`<h6>` حقيقية عند `role="heading"` مع
+   * `aria-level`، بخلاف `accessibilityRole="header"` التي تنتج div بلا
+   * دور. العناوين الحقيقية هي ما يبني به قارئ الشاشة خريطة الصفحة.
+   */
+  heading?: 1 | 2 | 3 | 4 | 5 | 6;
 }
 
 export function AppText({
   variant = 'body',
   color,
   style,
+  heading,
   ...rest
 }: AppTextProps) {
-  return <Text {...rest} style={[styles.base, variants[variant], color ? { color } : null, style]} />;
+  const headingProps = heading
+    ? ({ role: 'heading', 'aria-level': heading } as const)
+    : null;
+
+  return (
+    <Text
+      {...rest}
+      {...headingProps}
+      style={[styles.base, variants[variant], color ? { color } : null, style]}
+    />
+  );
 }
 
 const styles = StyleSheet.create({

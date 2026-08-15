@@ -159,7 +159,7 @@ export function SettingsScreen() {
           variant="title"
           color={theme.text}
           style={styles.pageTitle}
-          accessibilityRole="header"
+          heading={1}
         >
           الإعدادات
         </AppText>
@@ -318,6 +318,7 @@ export function SettingsScreen() {
               {PRAYER_KEYS.map((key) => (
                 <SettingRow key={key} label={PRAYER_META[key].name} hint={PRAYER_META[key].note}>
                   <Toggle
+                    label={`إشعار ${PRAYER_META[key].name}`}
                     value={settings.notifications[key]}
                     onChange={(on) => setNotification(key, on)}
                   />
@@ -426,6 +427,7 @@ export function SettingsScreen() {
                   }
                 >
                   <Toggle
+                    label={meta.name}
                     value={wird.enabled}
                     onChange={(enabled) =>
                       updateSettings({ wird: { ...settings.wird, [id]: { ...wird, enabled } } })
@@ -498,7 +500,11 @@ export function SettingsScreen() {
           </SettingRow>
 
           <SettingRow label="نظام ٢٤ ساعة" hint={settings.use24h ? '١٨:٤٢' : '٦:٤٢ م'}>
-            <Toggle value={settings.use24h} onChange={(use24h) => updateSettings({ use24h })} />
+            <Toggle
+              label="نظام ٢٤ ساعة"
+              value={settings.use24h}
+              onChange={(use24h) => updateSettings({ use24h })}
+            />
           </SettingRow>
 
           {/* الاسم وحده لا يوضّح الفرق، فنعرض شكل الرقمين جنباً إلى جنب */}
@@ -650,7 +656,12 @@ function ManualLocationModal({ visible, onClose, onSubmit }: ManualLocationModal
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
+      <Pressable
+        style={styles.backdrop}
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="إغلاق"
+      />
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

@@ -119,7 +119,7 @@ function SurahIndex({
     <View style={styles.flex}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.lg }]}>
         <View style={[styles.headerRow, { flexDirection: rtlRow }]}>
-          <AppText variant="title" color={theme.text} accessibilityRole="header">
+          <AppText variant="title" color={theme.text} heading={1}>
             المصحف
           </AppText>
 
@@ -185,6 +185,9 @@ function SurahIndex({
           renderItem={({ item }) => (
             <Pressable
               onPress={() => onOpen(item.surah, item.verse)}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.surah.name}، الآية ${item.verse}`}
+              accessibilityHint="افتح السورة عند هذه الآية"
               style={({ pressed }) => [
                 styles.resultCard,
                 { backgroundColor: theme.surface, borderColor: theme.border },
@@ -218,6 +221,11 @@ function SurahIndex({
               <Pressable
                 onPress={() => onOpen(resumeSurah, lastRead.verse)}
                 onLongPress={onClearLastRead}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  `متابعة القراءة: ${resumeSurah.name}، الآية ${lastRead.verse}`
+                }
+                accessibilityHint="اضغط للمتابعة، أو اضغط مطوّلاً لمسح الموضع المحفوظ"
                 style={({ pressed }) => [
                   styles.resume,
                   { backgroundColor: theme.accentSoft, borderColor: theme.accent },
@@ -236,6 +244,12 @@ function SurahIndex({
           renderItem={({ item }) => (
             <Pressable
               onPress={() => onOpen(item)}
+              // زرّ حقيقي في المتصفّح: يصله Tab ويستجيب لـEnter وSpace
+              accessibilityRole="button"
+              accessibilityLabel={
+                `سورة ${item.name}، رقم ${item.number}، ${item.count} آية، ${item.place}`
+              }
+              accessibilityHint="افتح السورة للقراءة"
               style={({ pressed }) => [
                 styles.row,
                 { flexDirection: rtlRow, borderBottomColor: theme.border },
@@ -362,7 +376,7 @@ function SurahReader({ surah, scrollTo, onClose }: SurahReaderProps) {
         </Pressable>
 
         <View style={styles.readerTitle}>
-          <AppText variant="subtitle" color={theme.text} style={styles.center} accessibilityRole="header">
+          <AppText variant="subtitle" color={theme.text} style={styles.center} heading={2}>
             {surah.name}
           </AppText>
           <AppText variant="caption" color={theme.textMuted} style={styles.center}>
@@ -536,7 +550,7 @@ function BookmarksView({ onOpen, onBack }: BookmarksViewProps) {
         </Pressable>
 
         <View style={styles.readerTitle}>
-          <AppText variant="subtitle" color={theme.text} style={styles.center} accessibilityRole="header">
+          <AppText variant="subtitle" color={theme.text} style={styles.center} heading={2}>
             العلامات المرجعية
           </AppText>
         </View>

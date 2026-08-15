@@ -40,7 +40,7 @@ export function DuasScreen() {
       showsVerticalScrollIndicator={false}
       ListHeaderComponent={
         <>
-          <AppText variant="title" color={theme.text}>
+          <AppText variant="title" color={theme.text} heading={1}>
             أدعية من القرآن
           </AppText>
           <AppText variant="caption" color={theme.textMuted} style={styles.intro}>
@@ -56,6 +56,10 @@ export function DuasScreen() {
         return (
           <Pressable
             onPress={() => setExpanded(isOpen ? null : key)}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.title}، ${reference(item)}`}
+            accessibilityHint={isOpen ? 'اضغط لإخفاء نصّ الدعاء' : 'اضغط لعرض نصّ الدعاء'}
+            accessibilityState={{ expanded: isOpen }}
             style={({ pressed }) => [
               styles.card,
               {

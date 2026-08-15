@@ -28,6 +28,17 @@ export const TABS: TabDefinition[] = [
 /** أصغر هدف لمس مقبول — توصية إرشادات الوصول */
 const TOUCH_TARGET = 44;
 
+/**
+ * `onKeyDown` يمرّره react-native-web إلى عنصر DOM، لكنه غير موجود في
+ * أنواع Pressable الخاصة بـReact Native لأنه لا معنى له على الجهاز.
+ * نمرّره عبر هذا الغلاف: يُجاهَل خارج الويب ولا يكسر النوع.
+ */
+type KeyHandler = (event: { nativeEvent: { key: string } }) => void;
+
+function webKeyProps(onKeyDown: KeyHandler): Record<string, unknown> {
+  return { onKeyDown };
+}
+
 interface TabBarProps {
   active: TabKey;
   onChange: (key: TabKey) => void;
@@ -50,12 +61,40 @@ function useSelect(active: TabKey, onChange: (key: TabKey) => void) {
   };
 }
 
+/**
+ * تنقّل شريط التبويب بالأسهم — ما يتوقّعه مستخدم لوحة المفاتيح من `tablist`.
+ *
+ * الاتجاه معكوس في الواجهة العربية: السهم الأيسر يتقدّم والأيمن يتراجع،
+ * لأن التبويبات مرتّبة من اليمين. Home وEnd يقفزان للطرفين.
+ */
+function useArrowKeys(active: TabKey, onChange: (key: TabKey) => void) {
+  const select = useSelect(active, onChange);
+
+  return (event: { nativeEvent: { key: string } }) => {
+    const key = event.nativeEvent?.key;
+    const index = TABS.findIndex((t) => t.key === active);
+    if (index === -1) return;
+
+    let next = index;
+    if (key === 'ArrowLeft' || key === 'ArrowDown') next = index + 1;
+    else if (key === 'ArrowRight' || key === 'ArrowUp') next = index - 1;
+    else if (key === 'Home') next = 0;
+    else if (key === 'End') next = TABS.length - 1;
+    else return;
+
+    // نلتفّ حول الطرفين بدل التوقّف عندهما
+    next = (next + TABS.length) % TABS.length;
+    select(TABS[next].key);
+  };
+}
+
 // ────────────────────────────────────────────── شريط سفلي (هاتف وتابلت)
 
 function BottomBar({ active, onChange }: TabBarProps) {
   const { theme } = useApp();
   const insets = useSafeAreaInsets();
   const select = useSelect(active, onChange);
+  const onKeyDown = useArrowKeys(active, onChange);
 
   return (
     <View
@@ -77,9 +116,15 @@ function BottomBar({ active, onChange }: TabBarProps) {
           <Pressable
             key={tab.key}
             onPress={() => select(tab.key)}
+            {...webKeyProps(onKeyDown)}
             accessibilityRole="tab"
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: isActive }}
+            // react-native-web لا يشتقّ aria-selected من accessibilityState،
+            // وبدونه لا يعرف قارئ الشاشة أيّ تبويب مفتوح
+            aria-selected={isActive}
+            // النشط وحده في ترتيب Tab، والأسهم تتنقّل بينها — سلوك tablist المعتاد
+            tabIndex={isActive ? 0 : -1}
             style={({ pressed }) => [styles.bottomTab, pressed && styles.pressed]}
           >
             <View
@@ -115,6 +160,7 @@ function Sidebar({ active, onChange }: TabBarProps) {
   const { theme } = useApp();
   const insets = useSafeAreaInsets();
   const select = useSelect(active, onChange);
+  const onKeyDown = useArrowKeys(active, onChange);
 
   return (
     <View
@@ -145,9 +191,14 @@ function Sidebar({ active, onChange }: TabBarProps) {
           <Pressable
             key={tab.key}
             onPress={() => select(tab.key)}
+            {...webKeyProps(onKeyDown)}
             accessibilityRole="tab"
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: isActive }}
+            // react-native-web لا يشتقّ aria-selected من accessibilityState،
+            // وبدونه لا يعرف قارئ الشاشة أيّ تبويب مفتوح
+            aria-selected={isActive}
+            tabIndex={isActive ? 0 : -1}
             style={({ pressed }) => [
               styles.sidebarTab,
               { flexDirection: rtlRow },

@@ -107,7 +107,7 @@ function TimesContent({ location }: { location: SavedLocation }) {
           <AppText
             variant="title"
             color={theme.text}
-            accessibilityRole="header"
+            heading={1}
             accessibilityLabel={`التاريخ الهجري ${formatHijri(now, settings.hijriOffset, false)}`}
           >
             {formatHijri(now, settings.hijriOffset, settings.useArabicNumerals)}

@@ -63,7 +63,7 @@ function CategoryList({
         variant="title"
         color={theme.text}
         style={styles.pageTitle}
-        accessibilityRole="header"
+        heading={1}
       >
         الأذكار
       </AppText>
@@ -345,7 +345,7 @@ function Header({
         color={theme.text}
         numberOfLines={1}
         style={styles.headerTitle}
-        accessibilityRole="header"
+        heading={1}
       >
         {title}
       </AppText>

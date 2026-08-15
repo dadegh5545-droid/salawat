@@ -68,9 +68,12 @@ export function SettingRow({ label, hint, children, onPress, last }: SettingRowP
 export function Toggle({
   value,
   onChange,
+  label,
 }: {
   value: boolean;
   onChange: (next: boolean) => void;
+  /** ما الذي يتحكّم به المفتاح — بدونه ينطقه قارئ الشاشة «مفتاح» بلا معنى */
+  label?: string;
 }) {
   const { theme } = useApp();
 
@@ -81,6 +84,9 @@ export function Toggle({
         void Haptics.selectionAsync();
         onChange(next);
       }}
+      accessibilityLabel={label}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
       trackColor={{ false: theme.border, true: theme.accent }}
       thumbColor={theme.name === 'dark' ? '#F4F7FD' : '#FFFFFF'}
       ios_backgroundColor={theme.border}

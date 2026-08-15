@@ -49,7 +49,7 @@ export function WelcomeScreen() {
             <Icon name="mosque" size={34} color={theme.accent} />
           </View>
 
-          <AppText variant="display" color={theme.text} style={styles.wordmark}>
+          <AppText variant="display" color={theme.text} style={styles.wordmark} heading={1}>
             صلاتي
           </AppText>
           <AppText variant="body" color={theme.textMuted} style={styles.tagline}>
